@@ -14,8 +14,8 @@ export function generateMetadata() {
 export default async function SummaryPage() {
   const ctx = await requireContext();
   const [receivables, payables, owners] = await Promise.all([
-    outstandingReceivables(ctx),
-    outstandingPayables(ctx),
+    outstandingReceivables(ctx, { allRows: true }),
+    outstandingPayables(ctx, { allRows: true }),
     ownerBalances(ctx),
   ]);
 
@@ -59,7 +59,7 @@ export default async function SummaryPage() {
         <SummaryCard
           labelKey="outstanding_balance"
           value={signedMoney(receivablePaise - payablePaise)}
-          hint={<W k="receivable_minus_payable" />}
+          hint={<W k="net_hint" />}
           icon="chart"
           tone="navy"
         />

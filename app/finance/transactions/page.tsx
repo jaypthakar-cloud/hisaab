@@ -60,7 +60,7 @@ export default async function TransactionsPage() {
                   <tr key={t.id} className="border-b border-[#F1F5F9] last:border-0">
                     <td className="px-5 py-3 text-base text-[#334155]">{day(t.paymentDate, lang)}</td>
                     <td className="px-5 py-3 text-base font-semibold text-[#0F172A]">
-                      {t.contactName}
+                      {t.contactName || <W k="no_party" />}
                     </td>
                     <td className="px-5 py-3">
                       <StatusPill status={t.direction === "money_in" ? "received" : "paid"} />
@@ -75,7 +75,7 @@ export default async function TransactionsPage() {
                         t.direction === "money_in" ? "text-[#047857]" : "text-[#B91C1C]"
                       }`}
                     >
-                      ₹{money(t.amountPaise)}
+                      ₹{money(t.amountPaise)} {t.amountPaise === 0 && <W k="zero_entry" />}
                     </td>
                   </tr>
                 ))}
@@ -87,7 +87,7 @@ export default async function TransactionsPage() {
                 <li key={t.id} className="flex items-start justify-between gap-3 py-3">
                   <div className="min-w-0">
                     <p className="break-words text-base font-semibold text-[#0F172A]">
-                      {t.contactName}
+                      {t.contactName || <W k="no_party" />}
                     </p>
                     <p className="text-[15px] text-[#64748B]">
                       {day(t.paymentDate, lang)} · {t.shipmentReference || (
@@ -101,7 +101,7 @@ export default async function TransactionsPage() {
                         t.direction === "money_in" ? "text-[#047857]" : "text-[#B91C1C]"
                       }`}
                     >
-                      ₹{money(t.amountPaise)}
+                      ₹{money(t.amountPaise)} {t.amountPaise === 0 && <W k="zero_entry" />}
                     </p>
                     <StatusPill status={t.direction === "money_in" ? "received" : "paid"} />
                   </div>

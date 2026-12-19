@@ -1,12 +1,8 @@
 "use client";
 
-/**
- * The two money buttons.
- *
- * Desktop: they jump to the two forms lower on the page.
- * Phone: they open the matching form in a sheet, so the page stays short.
- */
+/** Use the same direction-specific dialog on phones and desktop. */
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MoneyForm, type MoneyShipmentOption } from "@/components/money-form";
 import { Icon } from "@/components/icon";
@@ -15,12 +11,16 @@ import { btnPrimary, btnSecondary } from "@/lib/finance/ui-classes";
 import { recordPaymentAction } from "@/app/finance/data-actions";
 
 export function MoneyActions({
+  origin, returnTo, scoped,
   toReceive,
   toPay,
   initialOpen = null,
   defaultInId,
   defaultOutId,
 }: {
+  origin: string;
+  returnTo?: string;
+  scoped: boolean;
   toReceive: MoneyShipmentOption[];
   toPay: MoneyShipmentOption[];
   initialOpen?: "in" | "out" | null;
@@ -29,20 +29,17 @@ export function MoneyActions({
 }) {
   const [open, setOpen] = useState<"in" | "out" | null>(initialOpen);
 
+  const router = useRouter();
+  function close() {
+    setOpen(null);
+    if (initialOpen) {
+      router.replace(returnTo ?? (initialOpen === "out" ? "/finance/money?tab=payables" : "/finance/money"), { scroll: false });
+    }
+  }
+
   return (
     <>
-      <div className="hidden gap-2 lg:flex">
-        <a href="#forms" className={btnSecondary}>
-          <Icon name="arrowUp" size={18} />
-          <W k="record_payment" />
-        </a>
-        <a href="#forms" className={btnPrimary}>
-          <Icon name="arrowDown" size={18} />
-          <W k="record_receipt" />
-        </a>
-      </div>
-
-      <div className="flex flex-wrap gap-2 lg:hidden">
+      <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => setOpen("out")} className={btnSecondary}>
           <Icon name="arrowUp" size={18} />
           <W k="record_payment" />
@@ -54,8 +51,8 @@ export function MoneyActions({
       </div>
 
       {open === "out" ? (
-        <Sheet titleKey="money_paid" onClose={() => setOpen(null)}>
-          <MoneyForm
+        <Sheet titleKey="money_paid" onClose={close}>
+          <MoneyForm origin={origin} scoped={scoped}
             direction="money_out"
             shipments={toPay}
             action={recordPaymentAction}
@@ -66,8 +63,8 @@ export function MoneyActions({
       ) : null}
 
       {open === "in" ? (
-        <Sheet titleKey="money_received" onClose={() => setOpen(null)}>
-          <MoneyForm
+        <Sheet titleKey="money_received" onClose={close}>
+          <MoneyForm origin={origin} scoped={scoped}
             direction="money_in"
             shipments={toReceive}
             action={recordPaymentAction}

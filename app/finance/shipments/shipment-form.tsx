@@ -1,3 +1,5 @@
+import { TripVehicle } from "@/components/trip-vehicle";
+import { L } from "@/components/t";
 import Link from "next/link";
 import { createTranslator, type Language } from "@/lib/finance/translations";
 import { word } from "@/lib/finance/words";
@@ -48,6 +50,7 @@ export function ShipmentForm({
         deliveryLocation: { maxLen: 120 },
       }}
     >
+      <p className="font-semibold">{word("trip_required", lang)}</p>
       {shipment ? <input type="hidden" name="shipmentId" value={shipment.id} /> : null}
 
       <label className="block">
@@ -69,48 +72,20 @@ export function ShipmentForm({
         <FieldError name="dealerContactId" />
       </label>
 
-      <label className="block">
-        <span className={label}>{t("truck_owner")}</span>
-        <select
-          name="truckOwnerContactId"
-          defaultValue={shipment?.truckOwnerContactId ?? ""}
-          className={formInputClass}
-        >
-          <option value="" disabled>
-            {t("truck_owner")}
-          </option>
-          {owners.map((owner) => (
-            <option key={owner.id} value={owner.id}>
-              {owner.name} · {owner.phone}
-            </option>
-          ))}
-        </select>
-        <FieldError name="truckOwnerContactId" />
-      </label>
+      <TripVehicle lang={lang} initialOwner={shipment?.truckOwnerContactId} initialTruck={shipment?.truckId}
+        owners={owners.map(({id,name,phone}) => ({id,name,phone}))}
+        trucks={trucks.map(({id,registrationNumber,ownerContactId,ownerName}) => ({id,registrationNumber,ownerContactId,ownerName}))} />
 
-      <label className="block">
-        <span className={label}>{t("truck")}</span>
-        <select name="truckId" defaultValue={shipment?.truckId ?? ""} className={formInputClass}>
-          <option value="" disabled>
-            {t("truck")}
-          </option>
-          {trucks.map((truck) => (
-            <option key={truck.id} value={truck.id}>
-              {truck.registrationNumber} · {truck.ownerName ?? ""}
-            </option>
-          ))}
-        </select>
-        <FieldError name="truckId" />
-      </label>
-
+      <p className="border-t pt-4 font-semibold">{word("trip_optional", lang)}</p>
+      <div className="grid gap-4 sm:grid-cols-2">
       <label className="block">
         <span className={label}>{t("Dealer freight (₹)")}</span>
         <input
           name="dealerFreight"
           type="number"
           min="0"
-          step="1"
-          defaultValue={rupees(shipment?.dealerFreightPaise)}
+          step="0.01"
+          defaultValue={rupees(shipment?.dealerFreightPaise || null)}
           className={formInputClass}
         />
         <FieldError name="dealerFreight" />
@@ -122,21 +97,26 @@ export function ShipmentForm({
           name="truckOwnerFreight"
           type="number"
           min="0"
-          step="1"
-          defaultValue={rupees(shipment?.truckOwnerFreightPaise)}
+          step="0.01"
+          defaultValue={rupees(shipment?.truckOwnerFreightPaise || null)}
           className={formInputClass}
         />
         <FieldError name="truckOwnerFreight" />
       </label>
 
+      </div>
+      <details open={Boolean(shipment)} className="space-y-4 border-y py-3">
+        <summary className="cursor-pointer py-2 font-semibold text-blue-700">
+          <L en="Route, goods, diesel and other details" hi="रास्ता, माल, डीज़ल और बाकी जानकारी" gu="રૂટ, માલ, ડીઝલ અને બીજી વિગતો" />
+        </summary>
       <label className="block">
-        <span className={label}>{t("Diesel for this trip")}</span>
+        <span className={label}>{t("Diesel for this trip")} (₹)</span>
         <input
           name="diesel"
           type="number"
           min="0"
-          step="1"
-          inputMode="numeric"
+          step="0.01"
+          inputMode="decimal"
           defaultValue={rupees(shipment?.dieselPaise)}
           className={formInputClass}
         />
@@ -213,6 +193,7 @@ export function ShipmentForm({
         <FieldError name="deliveryLocation" />
       </label>
 
+      </details>
       <button
         type="submit"
         className="min-h-14 w-full rounded-xl bg-blue-700 px-5 text-lg font-semibold text-white shadow-sm hover:bg-blue-800"

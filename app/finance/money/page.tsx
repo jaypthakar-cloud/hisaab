@@ -5,10 +5,9 @@ import { outstandingPayables, outstandingReceivables } from "@/lib/finance/repor
 import { listTransactionsPage, paymentTotals } from "@/lib/finance/payments";
 import { getLanguageFromCookie } from "@/lib/finance/translations";
 import { localizedMetadata } from "@/lib/finance/metadata";
-import { listShipments } from "@/lib/finance/shipments";
-import { recordPaymentAction } from "@/app/finance/data-actions";
+import type { OutstandingRow } from "@/lib/finance/types";
 import { FlashNotice } from "@/app/finance/flash-notice";
-import { MoneyForm, type MoneyShipmentOption } from "@/components/money-form";
+import { type MoneyShipmentOption } from "@/components/money-form";
 import { MoneyActions } from "@/components/money-actions";
 import { Icon } from "@/components/icon";
 import { L } from "@/components/t";
@@ -51,6 +50,8 @@ export default async function MoneyPage({
     error?: string;
     contactId?: string;
     direction?: string;
+    trip?: string;
+    origin?: string;
   }>;
 }) {
   const ctx = await requireContext();
@@ -59,11 +60,10 @@ export default async function MoneyPage({
   const params = await searchParams;
   const tab: Tab = TABS.includes(params.tab as Tab) ? (params.tab as Tab) : "receivables";
 
-  const [receivables, payables, transactions, shipments, totals] = await Promise.all([
-    outstandingReceivables(ctx),
-    outstandingPayables(ctx),
-    listTransactionsPage(ctx, { limit: 50 }),
-    listShipments(ctx, { limit: 200 }),
+  const [receivables, payables, transactions, totals] = await Promise.all([
+    outstandingReceivables(ctx, { allRows: true }),
+    outstandingPayables(ctx, { allRows: true }),
+    listTransactionsPage(ctx, { limit: 50, direction: tab === "paid" ? "money_out" : "money_in" }),
     paymentTotals(ctx),
   ]);
 
@@ -72,8 +72,6 @@ export default async function MoneyPage({
   const receivedPaise = totals.receivedPaise;
   const paidPaise = totals.paidPaise;
 
-  // A link from a person's page opens the matching payment form with that
-  // person's first open trip already chosen.
   const prefillContactId =
     params.contactId &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.contactId)
@@ -82,47 +80,43 @@ export default async function MoneyPage({
   const prefillDirection =
     params.direction === "money_out" ? "money_out" : params.direction === "money_in" ? "money_in" : undefined;
 
-  const open = shipments.filter((s) => s.status !== "cancelled");
-  const toReceiveOptions = open
-    .filter((s) => s.balance.dealerOutstandingPaise > 0)
-    .map((s) => ({
-      id: s.id,
-      referenceNumber: s.referenceNumber,
-      name: s.dealerName,
-      outstandingPaise: s.balance.dealerOutstandingPaise,
-      contactId: s.dealerContactId,
-    }));
-  const toPayOptions = open
-    .filter((s) => s.balance.truckOwnerOutstandingPaise > 0)
-    .map((s) => ({
-      id: s.id,
-      referenceNumber: s.referenceNumber,
-      name: s.truckOwnerName,
-      outstandingPaise: s.balance.truckOwnerOutstandingPaise,
-      contactId: s.truckOwnerContactId,
-    }));
-  const defaultInId = prefillContactId
-    ? toReceiveOptions.find((s) => s.contactId === prefillContactId)?.id
-    : undefined;
-  const defaultOutId = prefillContactId
-    ? toPayOptions.find((s) => s.contactId === prefillContactId)?.id
-    : undefined;
-  const toReceive: MoneyShipmentOption[] = toReceiveOptions;
-  const toPay: MoneyShipmentOption[] = toPayOptions;
+  const option = (r: OutstandingRow): MoneyShipmentOption => ({
+    id: r.shipmentId, name: r.contactName, referenceNumber: r.referenceNumber,
+    outstandingPaise: r.outstandingPaise, contactId: r.contactId,
+  });
+  const matches = (r: OutstandingRow) => (!prefillContactId || r.contactId === prefillContactId) &&
+    (!params.trip || r.shipmentId === params.trip);
+  const scoped = Boolean(params.trip || prefillContactId);
+  const choices = (rows: OutstandingRow[]) => rows.filter(matches).map(option);
+  const matching = choices(prefillDirection === "money_in" ? receivables : payables);
+  const unavailable = scoped && !matching.length;
+  const toReceive = scoped && !unavailable && prefillDirection === "money_in" ? matching : receivables.map(option);
+  const toPay = scoped && !unavailable && prefillDirection === "money_out" ? matching : payables.map(option);
+  const defaultInId = scoped && !unavailable && prefillDirection === "money_in" && matching.length === 1 ? matching[0].id : undefined;
+  const defaultOutId = scoped && !unavailable && prefillDirection === "money_out" && matching.length === 1 ? matching[0].id : undefined;
+  const origin = params.origin === "home" ? "home" : params.origin === "person" && prefillContactId ? "person" :
+    params.origin === "trip" && params.trip && !unavailable ? "trip" : "money";
+  const returnTo = origin === "home" ? "/finance" : origin === "person" ? `/finance/people/${prefillContactId}` :
+    origin === "trip" ? `/finance/shipments/${params.trip}` : undefined;
+  const actionHref = (id: string) =>
+    `/finance/money?tab=${tab}&trip=${id}&direction=${tab === "payables" ? "money_out" : "money_in"}`;
 
   const rows = tab === "receivables" ? receivables : tab === "payables" ? payables : [];
 
   return (
     <div className="flex flex-col gap-5">
       <FlashNotice ok={params.ok} error={params.error} />
+      {unavailable && <p role="alert" className="rounded-xl bg-amber-50 p-4">
+        <L en="No matching open balance. Check the trip before recording money." hi="मिलता हुआ बकाया नहीं है। पैसे दर्ज करने से पहले भाड़ा जाँचें।" gu="મેળ ખાતી બાકી રકમ નથી. પૈસા નોંધતા પહેલાં ટ્રિપ તપાસો." />
+      </p>}
       <PageHeader
         titleKey="money_title"
         subKey="money_sub"
-        actions={
-          <MoneyActions
+        actions={ctx.canWrite &&
+          <MoneyActions origin={origin} returnTo={returnTo} scoped={scoped && !unavailable} key={`${prefillContactId}-${params.trip}-${prefillDirection}-${defaultInId}-${defaultOutId}-${params.ok}-${params.error}`}
             toReceive={toReceive}
             toPay={toPay}
-            initialOpen={
+            initialOpen={unavailable ? null :
               prefillDirection === "money_out"
                 ? "out"
                 : prefillDirection === "money_in"
@@ -139,14 +133,14 @@ export default async function MoneyPage({
         <SummaryCard
           labelKey="money_received"
           value={`₹${money(receivedPaise)}`}
-          hint={<W k="owed_to_you" />}
+          hint={<W k="all_dates" />}
           icon="arrowDown"
           tone="green"
         />
         <SummaryCard
           labelKey="money_paid"
           value={`₹${money(paidPaise)}`}
-          hint={<W k="you_owe" />}
+          hint={<W k="all_dates" />}
           icon="arrowUp"
           tone="red"
         />
@@ -176,12 +170,12 @@ export default async function MoneyPage({
           </p>
         </div>
         <p className="text-base text-[#64748B]">
-          <W k="receivable_minus_payable" />
+          <W k="net_hint" />
         </p>
       </Card>
 
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] px-4 py-4 sm:px-5">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 border-b border-[#E2E8F0] px-4 py-4 sm:px-5">
           {TABS.map((t) => (
             <TabLink key={t} href={`/finance/money?tab=${t}`} active={tab === t}>
               <W k={t} />
@@ -202,7 +196,7 @@ export default async function MoneyPage({
                   <li key={t.id} className="flex items-start justify-between gap-3 py-3">
                     <div className="min-w-0">
                       <p className="break-words text-base font-semibold text-[#0F172A]">
-                        {t.contactName}
+                        {t.contactName || <W k="no_party" />} {t.amountPaise === 0 && <W k="zero_entry" />}
                       </p>
                       <p className="text-[15px] text-[#64748B]">
                         {day(t.paymentDate, lang)} · {t.shipmentReference || (
@@ -230,7 +224,7 @@ export default async function MoneyPage({
             <table className="hidden w-full lg:table">
               <thead>
                 <tr className="border-b border-[#E2E8F0] text-left">
-                  {["party", "shipment", "date", "amount", "received", "balance", "status", "action"].map(
+                  {["party", "shipment", "date", "amount", tab === "payables" ? "paid" : "received", "balance", "status", "action"].map(
                     (k) => (
                       <th key={k} className="px-4 py-3 text-base font-semibold text-[#64748B]">
                         <W k={k} />
@@ -271,7 +265,7 @@ export default async function MoneyPage({
                       <StatusPill status="pending" />
                     </td>
                     <td className="px-4 py-3">
-                      <Link href="#forms" className="text-base font-semibold text-[#1D4ED8]">
+                      <Link href={actionHref(r.shipmentId)} className="text-base font-semibold text-[#1D4ED8]">
                         <W k={tab === "receivables" ? "record_receipt" : "record_payment"} />
                       </Link>
                     </td>
@@ -304,7 +298,7 @@ export default async function MoneyPage({
                       <W k="amount" /> ₹{money(r.agreedPaise)}
                     </span>
                     <span>
-                      <W k="received" /> ₹{money(r.settledPaise)}
+                      <W k={tab === "payables" ? "paid" : "received"} /> ₹{money(r.settledPaise)}
                     </span>
                     <span
                       className={`font-semibold ${
@@ -314,12 +308,16 @@ export default async function MoneyPage({
                       <W k="balance" /> ₹{money(r.outstandingPaise)}
                     </span>
                   </div>
+                  <Link href={actionHref(r.shipmentId)} className="inline-block py-3 font-semibold text-blue-700">
+                    <W k={tab === "receivables" ? "record_receipt" : "record_payment"} />
+                  </Link>
                 </li>
               ))}
             </ul>
           </>
         )}
 
+        {rows.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] px-4 py-3 text-base text-[#64748B] sm:px-5">
           <span>
             <W k="showing" /> {rows.length} <W k="of_word" /> {rows.length}
@@ -330,23 +328,10 @@ export default async function MoneyPage({
               ₹{money(tab === "payables" ? payablePaise : receivablePaise)}
             </span>
           </span>
-        </div>
+        </div>)}
       </Card>
 
-      <section id="forms" className="hidden gap-4 lg:grid lg:grid-cols-2">
-        <Card className="p-4">
-          <h2 className="mb-3 text-xl font-bold text-[#047857]">
-            <W k="money_received" />
-          </h2>
-          <MoneyForm direction="money_in" shipments={toReceive} action={recordPaymentAction} tone="in" defaultShipmentId={defaultInId} />
-        </Card>
-        <Card className="p-4">
-          <h2 className="mb-3 text-xl font-bold text-[#B91C1C]">
-            <W k="money_paid" />
-          </h2>
-          <MoneyForm direction="money_out" shipments={toPay} action={recordPaymentAction} tone="out" defaultShipmentId={defaultOutId} />
-        </Card>
-      </section>
+
     </div>
   );
 }

@@ -29,6 +29,8 @@ const VALID_TRANSACTION = `t.kind in ('payment', 'adjustment')
   and not exists (select 1 from transactions r where r.reverses_transaction_id = t.id)`;
 
 export interface OutstandingOptions {
+  /** Internal full ledgers and exports must include every open trip. */
+  allRows?: boolean;
   contactId?: string;
   minAmountPaise?: number;
   sort?: "amount_desc" | "amount_asc" | "oldest" | "newest";
@@ -51,7 +53,7 @@ export async function outstanding(
   side: "receive" | "pay",
   options: OutstandingOptions = {},
 ): Promise<OutstandingRow[]> {
-  const limit = Math.min(Math.max(options.limit ?? 100, 1), 500);
+  const limit = options.allRows === true ? null : Math.min(Math.max(options.limit ?? 100, 1), 500);
   const order = SORT_SQL[options.sort ?? "oldest"];
   const isReceive = side === "receive";
   const contactFilter = z.string().uuid().optional().parse(options.contactId);

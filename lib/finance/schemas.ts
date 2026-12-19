@@ -112,8 +112,7 @@ export const shipmentUpdateSchema = z
   .refine((value) => Object.keys(value).length > 0, { message: "Nothing to update." });
 
 export const paymentInputSchema = z.object({
-  // A payment is saved with anything empty: no trip, no contact, no date and
-  // no amount. A blank amount arrives as 0; a blank date becomes today.
+  // A receipt or payment must represent at least one paise.
   shipmentId: z
     .string()
     .uuid()
@@ -121,7 +120,7 @@ export const paymentInputSchema = z.object({
     .nullable()
     .transform((value) => value ?? null),
   direction: z.enum(["money_in", "money_out"]),
-  amountPaise: z.number().int().nonnegative().default(0),
+  amountPaise: z.number().int().positive().safe(),
   paymentDate: z.string().date().optional().nullable(),
   paymentMethod: optionalText(40),
   referenceNumber: optionalText(80),

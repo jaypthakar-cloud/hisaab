@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { cookies } from "next/headers";
 import { requireContext } from "@/lib/auth/context";
 import { touchTodayUsage } from "@/lib/services/usage";
@@ -23,7 +24,7 @@ export default async function FinanceLayout({ children }: { children: React.Reac
 
   // One cheap write per request: update today's usage row and the company
   // last_seen_at. No page names, no IP, no device details, no per-click logging.
-  await touchTodayUsage(ctx);
+  after(async () => { await touchTodayUsage(ctx); });
 
   const cookieStore = await cookies();
   const lang = getLanguageFromCookie(cookieStore.get("app_language")?.value);
@@ -40,7 +41,7 @@ export default async function FinanceLayout({ children }: { children: React.Reac
             role={ctx.role}
           />
 
-          <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 pb-28 pt-6 sm:px-6 lg:overflow-y-auto lg:pb-10 lg:pt-7">
+          <main className="mx-auto w-full max-w-[1180px] flex-1 px-3 pb-[calc(4.25rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 lg:overflow-y-auto lg:pb-10 lg:pt-7">
             {children}
           </main>
         </div>
