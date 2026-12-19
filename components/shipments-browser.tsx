@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Form from "next/form";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { L } from "@/components/t";
@@ -53,12 +55,13 @@ export function ShipmentsBrowser({
 }) {
   const w = useW();
   const { lang } = useLang();
+  const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
 
   const needle = query.trim().toLowerCase();
   const compact = needle.replace(/[^a-z0-9]/g, "");
   const filtered =
-    needle === ""
+    needle === "" || query === initialQuery
       ? items
       : items.filter((s) => {
           const hay = [
@@ -80,13 +83,11 @@ export function ShipmentsBrowser({
 
   const clear = () => {
     setQuery("");
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      if (url.searchParams.has("q")) {
-        url.searchParams.delete("q");
-        const rest = url.searchParams.toString();
-        window.history.replaceState(null, "", url.pathname + (rest ? `?${rest}` : ""));
-      }
+    if (initialQuery) {
+      const params = new URLSearchParams(window.location.search);
+      params.delete("q");
+      params.delete("offset");
+      router.replace("/finance/shipments?" + params.toString());
     }
   };
 
@@ -109,7 +110,7 @@ export function ShipmentsBrowser({
 
   return (
     <div className="rounded-xl border border-[#E2E8F0] bg-white">
-      <form className="flex flex-col gap-3 border-b border-[#E2E8F0] px-4 py-4 sm:px-5" role="search">
+      <Form action="/finance/shipments" className="flex flex-col gap-3 border-b border-[#E2E8F0] px-4 py-4 sm:px-5" role="search">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
           <div className="relative min-w-0 flex-1">
             <Icon
@@ -200,11 +201,11 @@ export function ShipmentsBrowser({
         <div className="flex flex-wrap gap-2">
           {tabs.map((tab) => (
             <TabLink key={tab.key} href={tab.href} active={status === tab.key}>
-              <W k={tab.label} /> {tab.count}
+              <W k={tab.label} />
             </TabLink>
           ))}
         </div>
-      </form>
+      </Form>
 
       {items.length === 0 ? (
         <div className="px-5">

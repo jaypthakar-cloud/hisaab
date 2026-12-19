@@ -1,3 +1,4 @@
+import { L } from "@/components/t";
 import Link from "next/link";
 import { requireContext } from "@/lib/auth/context";
 import { listShipmentsPage } from "@/lib/finance/shipments";
@@ -24,13 +25,15 @@ const STATUS_TABS = [
 export default async function ShipmentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string; period?: string; ok?: string; error?: string }>;
+  searchParams: Promise<{ offset?: string; status?: string; q?: string; period?: string; ok?: string; error?: string }>;
 }) {
   const ctx = await requireContext();
   const params = await searchParams;
   const body = await listShipmentsPage(ctx, {
     status: (params.status || undefined) as never,
     period: stamp(params.period),
+    q: params.q,
+    offset: Number(params.offset || 0),
     limit: 100,
   });
 
@@ -45,11 +48,16 @@ export default async function ShipmentsPage({
   const href = (status: string) => {
     const p = new URLSearchParams();
     if (stamp(params.period)) p.set("period", stamp(params.period)!);
+    if (params.q) p.set("q", params.q);
     if (status) p.set("status", status);
     const qs = p.toString();
     return `/finance/shipments${qs ? `?${qs}` : ""}`;
   };
 
+  const pageHref = (offset: number) => {
+    const base = href(params.status || "");
+    return base + (base.includes("?") ? "&" : "?") + "offset=" + Math.max(0, offset);
+  };
   const tabs: ShipmentTab[] = STATUS_TABS.map((tab) => ({
     key: tab.key,
     label: tab.label,
@@ -84,7 +92,8 @@ export default async function ShipmentsPage({
         </p>
       </div>
 
-      <ShipmentsBrowser
+      {(body.offset > 0 || body.hasMore) && <L en="Totals and download cover this page." hi="कुल और डाउनलोड इस पेज के हैं।" gu="કુલ અને ડાઉનલોડ આ પાનાનાં છે." />}
+      <ShipmentsBrowser key={JSON.stringify(params)}
         items={items}
         initialQuery={params.q ?? ""}
         status={params.status ?? ""}
@@ -92,6 +101,10 @@ export default async function ShipmentsPage({
         tabs={tabs}
         total={body.total}
       />
+      <div className="flex justify-between gap-2">
+        {body.offset > 0 && <Link className={btnPrimary} href={pageHref(body.offset-body.limit)}><L en="Previous" hi="पिछला" gu="પાછળ" /></Link>}
+        {body.hasMore && <Link className={btnPrimary} href={pageHref(body.offset+body.limit)}><L en="Next" hi="अगला" gu="આગળ" /></Link>}
+      </div>
     </div>
   );
 }

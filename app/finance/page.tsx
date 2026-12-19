@@ -129,8 +129,8 @@ export default async function DashboardPage({
           hint={<W k="net_hint" />}
           icon="chart"
           tone={net < 0 ? "red" : "green"}
+        />
         </div>
-      </section>
       </section>
 
       <Card className="px-5 py-4">
