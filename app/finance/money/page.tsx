@@ -51,6 +51,7 @@ export default async function MoneyPage({
     contactId?: string;
     direction?: string;
     trip?: string;
+    origin?: string;
   }>;
 }) {
   const ctx = await requireContext();
@@ -71,8 +72,6 @@ export default async function MoneyPage({
   const receivedPaise = totals.receivedPaise;
   const paidPaise = totals.paidPaise;
 
-  // A link from a person's page opens the matching payment form with that
-  // person's first open trip already chosen.
   const prefillContactId =
     params.contactId &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.contactId)
@@ -85,15 +84,20 @@ export default async function MoneyPage({
     id: r.shipmentId, name: r.contactName, referenceNumber: r.referenceNumber,
     outstandingPaise: r.outstandingPaise, contactId: r.contactId,
   });
-  const toReceive = receivables.map(option);
-  const toPay = payables.map(option);
-  const selected = (items: MoneyShipmentOption[]) => params.trip
-    ? items.find(s => s.id === params.trip)?.id
-    : prefillContactId ? items.find(s => s.contactId === prefillContactId)?.id : undefined;
-  const defaultInId = selected(toReceive);
-  const defaultOutId = selected(toPay);
-  const unavailable = Boolean(params.trip || prefillContactId) &&
-    !(prefillDirection === "money_in" ? defaultInId : defaultOutId);
+  const matches = (r: OutstandingRow) => (!prefillContactId || r.contactId === prefillContactId) &&
+    (!params.trip || r.shipmentId === params.trip);
+  const scoped = Boolean(params.trip || prefillContactId);
+  const choices = (rows: OutstandingRow[]) => rows.filter(matches).map(option);
+  const matching = choices(prefillDirection === "money_in" ? receivables : payables);
+  const unavailable = scoped && !matching.length;
+  const toReceive = scoped && !unavailable && prefillDirection === "money_in" ? matching : receivables.map(option);
+  const toPay = scoped && !unavailable && prefillDirection === "money_out" ? matching : payables.map(option);
+  const defaultInId = scoped && !unavailable && prefillDirection === "money_in" && matching.length === 1 ? matching[0].id : undefined;
+  const defaultOutId = scoped && !unavailable && prefillDirection === "money_out" && matching.length === 1 ? matching[0].id : undefined;
+  const origin = params.origin === "home" ? "home" : params.origin === "person" && prefillContactId ? "person" :
+    params.origin === "trip" && params.trip && !unavailable ? "trip" : "money";
+  const returnTo = origin === "home" ? "/finance" : origin === "person" ? `/finance/people/${prefillContactId}` :
+    origin === "trip" ? `/finance/shipments/${params.trip}` : undefined;
   const actionHref = (id: string) =>
     `/finance/money?tab=${tab}&trip=${id}&direction=${tab === "payables" ? "money_out" : "money_in"}`;
 
@@ -109,7 +113,7 @@ export default async function MoneyPage({
         titleKey="money_title"
         subKey="money_sub"
         actions={ctx.canWrite &&
-          <MoneyActions key={`${prefillDirection}-${defaultInId}-${defaultOutId}-${params.ok}-${params.error}`}
+          <MoneyActions origin={origin} returnTo={returnTo} scoped={scoped && !unavailable} key={`${prefillContactId}-${params.trip}-${prefillDirection}-${defaultInId}-${defaultOutId}-${params.ok}-${params.error}`}
             toReceive={toReceive}
             toPay={toPay}
             initialOpen={unavailable ? null :

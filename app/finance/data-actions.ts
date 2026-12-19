@@ -30,18 +30,20 @@ import { messageFor, numField, optionalStr, redirectWith, str } from "@/lib/acti
 async function run(
   path: string,
   okKey: string,
-  work: (ctx: AppContext) => Promise<void>,
+  work: (ctx: AppContext) => Promise<void | string>,
   formatError?: (error: unknown) => string,
 ): Promise<never> {
   const cookieStore = await cookies();
   const lang = getLanguageFromCookie(cookieStore.get("app_language")?.value);
+  let destination = path;
   try {
-    await work(await requireWritable());
+    const next = await work(await requireWritable());
+    if (next) destination = next;
     revalidatePath("/finance", "layout");
   } catch (error) {
     redirect(redirectWith(path, { error: formatError ? formatError(error) : messageFor(error, lang) }));
   }
-  redirect(redirectWith(path, { ok: okKey }));
+  redirect(redirectWith(destination, { ok: okKey }));
 }
 
 /**
@@ -208,7 +210,7 @@ function shipmentFields(formData: FormData) {
 }
 
 export async function createShipmentAction(formData: FormData) {
-  await run("/finance/shipments", "shipment created", async (ctx) => {
+  await run("/finance/shipments/new", "shipment created", async (ctx) => {
     const fields = shipmentFields(formData);
 
     // A truck belongs to one owner. A shipment cannot carry a truck from another owner.
@@ -217,7 +219,8 @@ export async function createShipmentAction(formData: FormData) {
       throw new UserFacingError("truck_wrong_owner");
     }
 
-    await createShipment(ctx, fields);
+    const trip = await createShipment(ctx, fields);
+    return `/finance/shipments/${trip.id}`;
   });
 }
 
@@ -266,8 +269,10 @@ export async function recordPaymentAction(formData: FormData) {
       // Check the balance here so the message can name rupees in the user's
       // language. The database still holds the final guard for a race. Only a
       // chosen trip has a balance to check.
+      let partyId: string | undefined;
       if (shipmentId) {
         const shipment = await getShipment(ctx, shipmentId);
+        partyId = direction === "money_in" ? shipment.dealerContactId : shipment.truckOwnerContactId;
         if (shipment.status === "cancelled") {
           throw new UserFacingError(t("payment cancelled"));
         }
@@ -294,6 +299,11 @@ export async function recordPaymentAction(formData: FormData) {
         // Same rendered form submitted twice gives one payment, not two.
         idempotencyKey: str(formData, "idempotencyKey") || randomUUID(),
       });
+      if (shipmentId && str(formData, "origin") === "trip") {
+        return `/finance/shipments/${shipmentId}`;
+      }
+      if (partyId && str(formData, "origin") === "person") return `/finance/people/${partyId}`;
+      if (str(formData, "origin") === "home") return "/finance";
     },
     (error) => paymentErrorText(error, t, lang),
   );

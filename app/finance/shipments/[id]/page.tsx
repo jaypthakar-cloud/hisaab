@@ -73,7 +73,7 @@ export default async function EditShipmentPage({
         <div className="grid gap-4 md:grid-cols-2">
           {sides.map(side => (
             <section key={String(side.receive)} className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
-              <h2 className="text-xl font-semibold">{side.name}</h2>
+              <h2 className="text-xl font-semibold"><Link className="text-blue-700 underline" href={`/finance/people/${side.receive ? trip.dealerContactId : trip.truckOwnerContactId}`}>{side.name}</Link></h2>
               <p>{t(side.receive ? "Dealer freight (₹)" : "Truck owner freight (₹)")} {side.freight ? money(side.freight) : "—"}</p>
               <p><W k={side.receive ? "received" : "paid"} /> ₹{money(side.settled)}</p>
               {trip.status !== "cancelled" && side.freight > 0 && (
@@ -82,7 +82,7 @@ export default async function EditShipmentPage({
                 </p>
               )}
               {ctx.canWrite && trip.status !== "cancelled" && side.due > 0 && (
-                <Link className={btnPrimary} href={`/finance/money?trip=${trip.id}&direction=${side.receive ? "money_in" : "money_out"}&tab=${side.receive ? "receivables" : "payables"}`}>
+                <Link className={btnPrimary} href={`/finance/money?origin=trip&trip=${trip.id}&direction=${side.receive ? "money_in" : "money_out"}&tab=${side.receive ? "receivables" : "payables"}`}>
                   <W k={side.receive ? "record_receipt" : "record_payment"} />
                 </Link>
               )}

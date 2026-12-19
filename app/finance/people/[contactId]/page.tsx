@@ -1,3 +1,5 @@
+import { FlashNotice } from "../../flash-notice";
+import { W } from "@/components/finance-ui";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
@@ -15,8 +17,9 @@ export function generateMetadata() {
 }
 
 export default async function PersonPage({
-  params,
+  params, searchParams,
 }: {
+  searchParams: Promise<{ok?:string}>;
   params: Promise<{ contactId: string }>;
 }) {
   const [{ contactId }, cookieStore, ctx] = await Promise.all([params, cookies(), requireContext()]);
@@ -32,14 +35,17 @@ export default async function PersonPage({
 
   const isCustomer = account.contact.roles.includes("dealer");
   const isTruckOwner = account.contact.roles.includes("truck_owner");
-  const paymentDirection =
-    isTruckOwner && (!isCustomer || account.totals.receivablePaise === 0)
-      ? "money_out"
-      : "money_in";
-  const paymentHref = `/finance/money?contactId=${encodeURIComponent(contactId)}&direction=${paymentDirection}`;
+  const { ok } = await searchParams;
+  const action = (receive: boolean) => ctx.canWrite && (
+    <Link className="inline-flex mt-3 items-center min-h-12 px-4 rounded-xl bg-blue-700 text-base font-bold text-white"
+      href={`/finance/money?origin=person&contactId=${contactId}&direction=${receive ? "money_in" : "money_out"}&tab=${receive ? "receivables" : "payables"}`}>
+      <W k={receive ? "record_receipt" : "record_payment"} />
+    </Link>
+  );
 
   return (
     <div className="space-y-7 text-lg">
+      <FlashNotice ok={ok} />
       <header>
         <Link href="/finance" className="inline-flex min-h-12 items-center text-lg font-semibold text-blue-800 underline">
           {t("back_to_home")}
@@ -55,6 +61,7 @@ export default async function PersonPage({
             <p className="tabular mt-2 text-4xl font-extrabold text-emerald-800">
               {formatMoney(account.totals.receivablePaise)}
             </p>
+            {account.totals.receivablePaise > 0 && action(true)}
           </article>
         ) : null}
         {isTruckOwner ? (
@@ -63,18 +70,12 @@ export default async function PersonPage({
             <p className="tabular mt-2 text-4xl font-extrabold text-red-800">
               {formatMoney(account.totals.payablePaise)}
             </p>
+            {account.totals.payablePaise > 0 && action(false)}
           </article>
         ) : null}
       </section>
 
-      {ctx.canWrite ? (
-        <Link
-          href={paymentHref}
-          className="flex min-h-16 w-full items-center justify-center rounded-2xl bg-blue-700 px-6 py-4 text-xl font-bold text-white shadow-sm hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300"
-        >
-          {t("add_payment")}
-        </Link>
-      ) : null}
+
 
       <section aria-label={t("trip_history")}>
         <h2 className="text-2xl font-bold text-slate-950">{t("trip_history")}</h2>
@@ -87,7 +88,7 @@ export default async function PersonPage({
             {account.shipments.map((shipment) => (
               <li key={shipment.id} className="rounded-2xl border-2 border-slate-300 bg-white p-5">
                 <p className="text-lg font-semibold text-slate-950">
-                  {t("shipment")} {shipment.referenceNumber} · {formatDate(shipment.shipmentDate, lang)}
+                  <Link href={`/finance/shipments/${shipment.id}`} className="text-blue-700 underline">{t("shipment")} {shipment.referenceNumber}</Link> · {formatDate(shipment.shipmentDate, lang)}
                 </p>
                 {shipment.asDealer ? (
                   <p className="mt-2 text-lg text-emerald-900">

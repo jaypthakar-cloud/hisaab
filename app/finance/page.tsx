@@ -1,3 +1,4 @@
+import { QuickFind } from "@/components/quick-find";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { requireContext } from "@/lib/auth/context";
@@ -49,14 +50,15 @@ export default async function DashboardPage({
   const net = data.receivablePaise - data.payablePaise;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <FlashNotice ok={params.ok} error={params.error} />
       <PageHeader
         titleKey="dashboard_title"
         subKey="dashboard_sub"
-        actions={
+        actions={ctx.canWrite &&
           <>
-            <Link href="/finance/money?tab=payables&direction=money_out" className={btnSecondary}>
+            <Link href="/finance/money?origin=home&direction=money_in" className={btnSecondary}><W k="record_receipt" /></Link>
+            <Link href="/finance/money?origin=home&tab=payables&direction=money_out" className={btnSecondary}>
               <Icon name="money" size={18} />
               <W k="record_payment" />
             </Link>
@@ -68,8 +70,9 @@ export default async function DashboardPage({
         }
       />
 
+      <QuickFind />
       <section className="grid grid-cols-2 gap-3">
-        <SummaryCard
+        <Link href="/finance/money?tab=receivables" className="rounded-xl hover:ring-2 hover:ring-blue-500"><SummaryCard
           labelKey="pending_receivables"
           value={`₹${money(data.receivablePaise)}`}
           hint={
@@ -80,8 +83,8 @@ export default async function DashboardPage({
           }
           icon="document"
           tone="green"
-        />
-        <SummaryCard
+        /></Link>
+        <Link href="/finance/money?tab=payables" className="rounded-xl hover:ring-2 hover:ring-blue-500"><SummaryCard
           labelKey="pending_payables"
           value={`₹${money(data.payablePaise)}`}
           hint={
@@ -92,7 +95,7 @@ export default async function DashboardPage({
           }
           icon="document"
           tone="red"
-        />
+        /></Link>
       </section>
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <SummaryCard
@@ -243,7 +246,7 @@ export default async function DashboardPage({
                       ₹{money(item.amountPaise)} · {item.reference}
                     </p>
                     <Link
-                      href={`/finance/money?tab=receivables&direction=money_in&trip=${item.id}`}
+                      href={`/finance/money?origin=home&tab=receivables&direction=money_in&trip=${item.id}`}
                       className={`${btnSecondary} mt-2 min-h-[40px] text-[15px]`}
                     >
                       <W k="record_receipt" />
@@ -264,7 +267,7 @@ export default async function DashboardPage({
                       ₹{money(item.amountPaise)} · {item.reference}
                     </p>
                     <Link
-                      href={`/finance/money?tab=payables&direction=money_out&trip=${item.id}`}
+                      href={`/finance/money?origin=home&tab=payables&direction=money_out&trip=${item.id}`}
                       className={`${btnSecondary} mt-2 min-h-[40px] text-[15px]`}
                     >
                       <W k="record_payment" />

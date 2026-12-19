@@ -233,7 +233,7 @@ export function FinanceMobileNav({ isOwner = true, extraItems }: { isOwner?: boo
                 key={item.href}
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`flex min-h-[64px] flex-col items-center justify-center gap-1 px-1 text-[16px] ${
+                className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[14px] ${
                   isActive ? "text-[#1D4ED8]" : "text-[#64748B]"
                 }`}
               >
@@ -247,7 +247,7 @@ export function FinanceMobileNav({ isOwner = true, extraItems }: { isOwner?: boo
           <button
             type="button"
             onClick={() => setMore(true)}
-            className="flex min-h-[64px] flex-col items-center justify-center gap-1 px-1 text-[16px] text-[#64748B]"
+            className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[14px] text-[#64748B]"
           >
             <Icon name="grid" size={24} />
             <span className="font-semibold">{w("more")}</span>

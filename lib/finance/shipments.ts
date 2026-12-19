@@ -207,7 +207,8 @@ export async function listShipments(
               or s.goods_description ilike '%' || $4 || '%'
               or s.loading_location ilike '%' || $4 || '%'
               or s.delivery_location ilike '%' || $4 || '%'
-              or t.registration_normalized like '%' || upper(regexp_replace($4, '[^A-Za-z0-9]', '', 'g')) || '%')
+              or d.company_name ilike '%' || $4 || '%' or o.company_name ilike '%' || $4 || '%'
+              or t.registration_normalized like '%' || nullif(upper(regexp_replace($4, '[^A-Za-z0-9]', '', 'g')), '') || '%')
        order by s.shipment_date desc, s.created_at desc
        limit $5`,
       [ctx.orgId, status, contactId ?? null, q, limit],
@@ -246,7 +247,8 @@ export async function listShipmentsPage(
               or s.goods_description ilike '%' || $4 || '%'
               or s.loading_location ilike '%' || $4 || '%'
               or s.delivery_location ilike '%' || $4 || '%'
-              or t.registration_normalized like '%' || upper(regexp_replace($4, '[^A-Za-z0-9]', '', 'g')) || '%')
+              or d.company_name ilike '%' || $4 || '%' or o.company_name ilike '%' || $4 || '%'
+              or t.registration_normalized like '%' || nullif(upper(regexp_replace($4, '[^A-Za-z0-9]', '', 'g')), '') || '%')
          and (not $5::boolean or s.shipment_date >= date_trunc('month', current_date)::date)
        order by s.shipment_date desc, s.created_at desc, s.id
        limit $6 offset $7`,

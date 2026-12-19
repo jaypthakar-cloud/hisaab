@@ -11,12 +11,16 @@ import { btnPrimary, btnSecondary } from "@/lib/finance/ui-classes";
 import { recordPaymentAction } from "@/app/finance/data-actions";
 
 export function MoneyActions({
+  origin, returnTo, scoped,
   toReceive,
   toPay,
   initialOpen = null,
   defaultInId,
   defaultOutId,
 }: {
+  origin: string;
+  returnTo?: string;
+  scoped: boolean;
   toReceive: MoneyShipmentOption[];
   toPay: MoneyShipmentOption[];
   initialOpen?: "in" | "out" | null;
@@ -29,7 +33,7 @@ export function MoneyActions({
   function close() {
     setOpen(null);
     if (initialOpen) {
-      router.replace(initialOpen === "out" ? "/finance/money?tab=payables" : "/finance/money", { scroll: false });
+      router.replace(returnTo ?? (initialOpen === "out" ? "/finance/money?tab=payables" : "/finance/money"), { scroll: false });
     }
   }
 
@@ -48,7 +52,7 @@ export function MoneyActions({
 
       {open === "out" ? (
         <Sheet titleKey="money_paid" onClose={close}>
-          <MoneyForm
+          <MoneyForm origin={origin} scoped={scoped}
             direction="money_out"
             shipments={toPay}
             action={recordPaymentAction}
@@ -60,7 +64,7 @@ export function MoneyActions({
 
       {open === "in" ? (
         <Sheet titleKey="money_received" onClose={close}>
-          <MoneyForm
+          <MoneyForm origin={origin} scoped={scoped}
             direction="money_in"
             shipments={toReceive}
             action={recordPaymentAction}
