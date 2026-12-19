@@ -1,11 +1,13 @@
+import Link from "next/link";
+import { btnPrimary, btnSecondary } from "@/lib/finance/ui-classes";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { requireContext } from "@/lib/auth/context";
 import { getShipment } from "@/lib/finance/shipments";
 import { searchContacts } from "@/lib/finance/contacts";
 import { searchTrucks } from "@/lib/finance/trucks";
-import { getLanguageFromCookie } from "@/lib/finance/translations";
-import { PageHeader, W } from "@/components/finance-ui";
+import { createTranslator, getLanguageFromCookie } from "@/lib/finance/translations";
+import { PageHeader, StatusPill, W } from "@/components/finance-ui";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { money, signedMoney, tripProfitPaise } from "@/lib/finance/amount";
 import { FlashNotice } from "../../flash-notice";
@@ -15,7 +17,7 @@ import { ShipmentForm, onePerPerson } from "../shipment-form";
 
 export const dynamic = "force-dynamic";
 export function generateMetadata() {
-  return localizedMetadata("Edit trip", "भाड़ा बदलें", "ભાડું બદલો");
+  return localizedMetadata("Trip", "ट्रिप", "ટ્રિપ");
 }
 
 export default async function EditShipmentPage({
@@ -23,7 +25,7 @@ export default async function EditShipmentPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; error?: string }>;
+  searchParams: Promise<{ edit?: string; ok?: string; error?: string }>;
 }) {
   const [{ id }, ctx, cookieStore, query] = await Promise.all([
     params,
@@ -38,6 +40,59 @@ export default async function EditShipmentPage({
     shipment = await getShipment(ctx, id);
   } catch {
     notFound();
+  }
+
+  if ((query.edit !== "1" && !query.error) || !ctx.canWrite) {
+    const { t } = createTranslator(lang);
+    const trip = shipment;
+    const b = trip.balance;
+    const profit = tripProfitPaise(trip);
+    const href = `/finance/shipments/${trip.id}`;
+    const sides = [
+      { name: trip.dealerName, freight: trip.dealerFreightPaise, settled: b.dealerReceivedPaise,
+        due: b.dealerOutstandingPaise, receive: true },
+      { name: trip.truckOwnerName, freight: trip.truckOwnerFreightPaise, settled: b.truckOwnerPaidPaise,
+        due: b.truckOwnerOutstandingPaise, receive: false },
+    ];
+    return (
+      <div className="space-y-5">
+        <FlashNotice ok={query.ok} error={query.error} />
+        <Link className="text-blue-700 underline" href="/finance/shipments"><W k="back_to_shipments" /></Link>
+        <header className="flex flex-wrap items-center gap-4">
+          <h1 className="text-2xl font-bold"><W k="shipment" /> {trip.referenceNumber}</h1>
+          <StatusPill status={trip.status} />
+          {ctx.canWrite && <Link className={btnSecondary} href={href + "?edit=1"}><W k="edit" /></Link>}
+        </header>
+        <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-2">
+          <p className="text-xl font-semibold">{trip.loadingLocation || "—"} → {trip.deliveryLocation || "—"}</p>
+          <p>{trip.shipmentDate} · {trip.truckRegistration} · {trip.goodsDescription || "—"}</p>
+          {trip.returnLoad && <p>{t(trip.returnLoad === "empty" ? "Coming back empty" : "Return load booked")}</p>}
+          {trip.dieselPaise != null && <p><W k="diesel_word" /> ₹{money(trip.dieselPaise)}</p>}
+          {profit != null && <p className="font-semibold"><W k="trip_profit" /> {signedMoney(profit)}</p>}
+        </section>
+        <div className="grid gap-4 md:grid-cols-2">
+          {sides.map(side => (
+            <section key={String(side.receive)} className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+              <h2 className="text-xl font-semibold">{side.name}</h2>
+              <p>{t(side.receive ? "Dealer freight (₹)" : "Truck owner freight (₹)")} {side.freight ? money(side.freight) : "—"}</p>
+              <p><W k={side.receive ? "received" : "paid"} /> ₹{money(side.settled)}</p>
+              {trip.status !== "cancelled" && side.freight > 0 && (
+                <p className={side.receive ? "text-xl font-bold text-emerald-700" : "text-xl font-bold text-red-700"}>
+                  <W k={side.receive ? "to_receive" : "to_pay"} /> ₹{money(side.due)}
+                </p>
+              )}
+              {ctx.canWrite && trip.status !== "cancelled" && side.due > 0 && (
+                <Link className={btnPrimary} href={`/finance/money?trip=${trip.id}&direction=${side.receive ? "money_in" : "money_out"}&tab=${side.receive ? "receivables" : "payables"}`}>
+                  <W k={side.receive ? "record_receipt" : "record_payment"} />
+                </Link>
+              )}
+            </section>
+          ))}
+        </div>
+        <WhatsAppButton kind="trip" companyName={ctx.orgName} reference={trip.referenceNumber}
+          toGetPaise={b.dealerOutstandingPaise} toPayPaise={b.truckOwnerOutstandingPaise} />
+      </div>
+    );
   }
 
   const [dealerRows, ownerRows, trucks] = await Promise.all([

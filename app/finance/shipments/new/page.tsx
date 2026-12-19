@@ -46,6 +46,7 @@ export default async function NewShipmentPage({
         <div className="mt-6 space-y-3">
           <Notice tone="amber">{t("Add a dealer, a truck owner and a truck first.")}</Notice>
           <div className="flex flex-wrap gap-4 text-blue-700 underline">
+            <Link href="/finance/dealers">{t("dealer")}</Link>
             <Link href="/finance/owners">{t("add_new_owner")}</Link>
             <Link href="/finance/trucks">{t("add_new_truck")}</Link>
           </div>

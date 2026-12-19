@@ -38,8 +38,7 @@ export function MoneyForm({
       action={action}
       className="flex flex-col gap-3"
       rules={{
-        // Nothing here is mandatory. A blank amount is zero; a blank date is
-        // today. Only a value that cannot become a date is refused.
+        amount: { required: true, amount: true },
         paymentDate: { date: true },
       }}
     >
@@ -50,7 +49,7 @@ export function MoneyForm({
         {text("Shipment", "भाड़ा", "ભાડું")}
         <select name="shipmentId" defaultValue={defaultShipmentId ?? ""} className={field}>
           <option value="">
-            {text("No trip", "कोई भाड़ा नहीं", "કોઈ ભાડું નહીં")}
+            {text("No trip · cash only", "बिना भाड़े के · सिर्फ़ लेनदेन", "ટ્રિપ વગર · માત્ર લેવડદેવડ")}
           </option>
           {shipments.map((shipment) => (
             <option key={shipment.id} value={shipment.id}>
@@ -59,6 +58,7 @@ export function MoneyForm({
             </option>
           ))}
         </select>
+        <span className="text-sm font-normal text-slate-600">{text("Choose a trip to reduce its balance. Without a trip, only the money total changes.", "बकाया घटाने के लिए भाड़ा चुनें। बिना भाड़े के केवल लेनदेन का कुल बदलेगा।", "બાકી રકમ ઘટાડવા ટ્રિપ પસંદ કરો. ટ્રિપ વગર માત્ર લેવડદેવડનું કુલ બદલાશે.")}</span>
         <FieldError name="shipmentId" />
       </label>
 
@@ -67,7 +67,7 @@ export function MoneyForm({
         <input
           name="amount"
           type="number"
-          min="0"
+          min="0.01" required
           step="0.01"
           inputMode="decimal"
           placeholder="25000"
@@ -93,7 +93,7 @@ export function MoneyForm({
           tone === "in" ? "bg-blue-700 hover:bg-blue-800" : "bg-red-700 hover:bg-red-800"
         }`}
       >
-        {text("Record payment", "भुगतान दर्ज करें", "ચુકવણી નોંધો")}
+        {direction === "money_in" ? text("Record receipt", "मिले पैसे दर्ज करें", "મળેલા પૈસા નોંધો") : text("Record payment", "भुगतान दर्ज करें", "ચુકવણી નોંધો")}
       </button>
     </CheckForm>
   );

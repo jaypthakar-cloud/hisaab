@@ -56,7 +56,7 @@ export default async function DashboardPage({
         subKey="dashboard_sub"
         actions={
           <>
-            <Link href="/finance/money" className={btnSecondary}>
+            <Link href="/finance/money?tab=payables&direction=money_out" className={btnSecondary}>
               <Icon name="money" size={18} />
               <W k="record_payment" />
             </Link>
@@ -68,32 +68,7 @@ export default async function DashboardPage({
         }
       />
 
-      {/* Five numbers, each fact once */}
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <SummaryCard
-          labelKey="money_received"
-          value={`₹${money(data.receivedPaise)}`}
-          hint={
-            <>
-              <W k="this_month" /> · {data.receivedCount}{" "}
-              <W k={data.receivedCount === 1 ? "payment_one" : "payments_word"} />
-            </>
-          }
-          icon="arrowDown"
-          tone="green"
-        />
-        <SummaryCard
-          labelKey="money_paid"
-          value={`₹${money(data.paidPaise)}`}
-          hint={
-            <>
-              <W k="this_month" /> · {data.paidCount}{" "}
-              <W k={data.paidCount === 1 ? "payment_one" : "payments_word"} />
-            </>
-          }
-          icon="arrowUp"
-          tone="red"
-        />
+      <section className="grid grid-cols-2 gap-3">
         <SummaryCard
           labelKey="pending_receivables"
           value={`₹${money(data.receivablePaise)}`}
@@ -118,13 +93,41 @@ export default async function DashboardPage({
           icon="document"
           tone="red"
         />
+      </section>
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <SummaryCard
+          labelKey="money_received"
+          value={`₹${money(data.receivedPaise)}`}
+          hint={
+            <>
+              <W k="this_month" /> · {data.receivedCount}{" "}
+              <W k={data.receivedCount === 1 ? "payment_one" : "payments_word"} />
+            </>
+          }
+          icon="arrowDown"
+          tone="green"
+        />
+        <SummaryCard
+          labelKey="money_paid"
+          value={`₹${money(data.paidPaise)}`}
+          hint={
+            <>
+              <W k="this_month" /> · {data.paidCount}{" "}
+              <W k={data.paidCount === 1 ? "payment_one" : "payments_word"} />
+            </>
+          }
+          icon="arrowUp"
+          tone="red"
+        />
+        <div className="col-span-2 lg:col-span-1">
         <SummaryCard
           labelKey="net_position"
           value={signedMoney(net)}
           hint={<W k="net_hint" />}
           icon="chart"
           tone={net < 0 ? "red" : "green"}
-        />
+        </div>
+      </section>
       </section>
 
       <Card className="px-5 py-4">
@@ -170,7 +173,7 @@ export default async function DashboardPage({
                     <tr key={t.id} className="border-b border-[#F1F5F9] last:border-0">
                       <td className="px-5 py-3 text-base text-[#334155]">{shortDate(t.date, lang)}</td>
                       <td className="px-5 py-3 text-base font-semibold text-[#0F172A]">
-                        {t.party}
+                        {t.party || <W k="no_party" />}
                       </td>
                       <td className="px-5 py-3">
                         <StatusPill status={t.direction === "money_in" ? "received" : "paid"} />
@@ -193,7 +196,7 @@ export default async function DashboardPage({
                 {data.transactions.map((t) => (
                   <li key={t.id} className="flex items-start justify-between gap-3 py-3">
                     <div className="min-w-0">
-                      <p className="break-words text-base font-semibold text-[#0F172A]">{t.party}</p>
+                      <p className="break-words text-base font-semibold text-[#0F172A]">{t.party || <W k="no_party" />}</p>
                       <p className="text-[15px] text-[#64748B]">
                         {shortDate(t.date, lang)} · {t.reference ?? ""}
                       </p>
@@ -234,13 +237,13 @@ export default async function DashboardPage({
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-base font-semibold text-[#0F172A]">
-                      <W k="collect_from" /> {item.name}
+                      {lang === "gu" ? `${item.name} પાસેથી લો` : lang === "hi" ? `${item.name} से लें` : <>Collect from {item.name}</>}
                     </p>
                     <p className="text-base text-[#64748B]">
                       ₹{money(item.amountPaise)} · {item.reference}
                     </p>
                     <Link
-                      href="/finance/money"
+                      href={`/finance/money?tab=receivables&direction=money_in&trip=${item.id}`}
                       className={`${btnSecondary} mt-2 min-h-[40px] text-[15px]`}
                     >
                       <W k="record_receipt" />
@@ -255,13 +258,13 @@ export default async function DashboardPage({
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-base font-semibold text-[#0F172A]">
-                      <W k="pay_to" /> {item.name}
+                      {lang === "gu" ? `${item.name} ને આપો` : lang === "hi" ? `${item.name} को दें` : <>Pay to {item.name}</>}
                     </p>
                     <p className="text-base text-[#64748B]">
                       ₹{money(item.amountPaise)} · {item.reference}
                     </p>
                     <Link
-                      href="/finance/money"
+                      href={`/finance/money?tab=payables&direction=money_out&trip=${item.id}`}
                       className={`${btnSecondary} mt-2 min-h-[40px] text-[15px]`}
                     >
                       <W k="record_payment" />
@@ -306,7 +309,7 @@ export default async function DashboardPage({
                 {data.shipments.map((s) => (
                   <tr key={s.id} className="border-b border-[#F1F5F9] last:border-0">
                     <td className="px-5 py-3">
-                      <p className="text-base font-semibold text-[#0F172A]">{s.referenceNumber}</p>
+                      <p className="text-base font-semibold text-[#0F172A]"><Link className="text-blue-700 underline" href={`/finance/shipments/${s.id}`}>{s.referenceNumber}</Link></p>
                       <p className="text-[15px] text-[#64748B]">{shortDate(s.date, lang)}</p>
                       {s.dieselPaise != null ? (
                         <p className="text-[15px] text-[#64748B]">
@@ -347,7 +350,7 @@ export default async function DashboardPage({
                 <li key={s.id} className="py-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-base font-bold text-[#0F172A]">{s.referenceNumber}</p>
+                      <p className="text-base font-bold text-[#0F172A]"><Link className="text-blue-700 underline" href={`/finance/shipments/${s.id}`}>{s.referenceNumber}</Link></p>
                       <p className="text-[15px] text-[#64748B]">{shortDate(s.date, lang)}</p>
                       {s.dieselPaise != null ? (
                         <p className="text-[15px] font-semibold text-[#334155]">

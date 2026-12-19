@@ -37,6 +37,7 @@ async function run(
   const lang = getLanguageFromCookie(cookieStore.get("app_language")?.value);
   try {
     await work(await requireWritable());
+    revalidatePath("/finance", "layout");
   } catch (error) {
     redirect(redirectWith(path, { error: formatError ? formatError(error) : messageFor(error, lang) }));
   }
@@ -257,10 +258,10 @@ export async function recordPaymentAction(formData: FormData) {
     "payment recorded",
     async (ctx) => {
       const direction = str(formData, "direction") === "money_out" ? "money_out" : "money_in";
-      // Nothing on this form is mandatory. A blank trip, date or amount is
-      // saved as it is: no trip, today, and zero rupees.
       const shipmentId = str(formData, "shipmentId") || null;
-      const amountPaise = rupeesToPaise(formData, "amount", "error_amount", true);
+      if (!/^(?:\d+|\d*\.\d{1,2})$/.test(str(formData, "amount"))) throw new UserFacingError("error_amount");
+      const amountPaise = rupeesToPaise(formData, "amount", "error_amount");
+      if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) throw new UserFacingError("error_amount");
 
       // Check the balance here so the message can name rupees in the user's
       // language. The database still holds the final guard for a race. Only a

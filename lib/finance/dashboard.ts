@@ -91,20 +91,21 @@ export const dashboardData = cache(async (ctx: AppContext): Promise<DashboardDat
          select t.id, t.payment_date, t.direction, t.amount_paise, t.reference_number,
                 c.name as party
          from transactions t
-         join contacts c on c.id = t.contact_id and c.broker_id = t.broker_id
+         left join contacts c on c.id = t.contact_id and c.broker_id = t.broker_id
          where t.broker_id = $1
+           and t.amount_paise > 0
            and t.kind in ('payment', 'adjustment')
            and not exists (select 1 from transactions r where r.reverses_transaction_id = t.id)
        )
        select
          (select coalesce(sum(amount_paise), 0) from valid
-           where direction = 'money_in' and payment_date >= date_trunc('month', current_date)) as received,
+           where direction = 'money_in' and payment_date between date_trunc('month', now() at time zone 'Asia/Kolkata')::date and (now() at time zone 'Asia/Kolkata')::date) as received,
          (select count(*) from valid
-           where direction = 'money_in' and payment_date >= date_trunc('month', current_date)) as received_n,
+           where direction = 'money_in' and payment_date between date_trunc('month', now() at time zone 'Asia/Kolkata')::date and (now() at time zone 'Asia/Kolkata')::date) as received_n,
          (select coalesce(sum(amount_paise), 0) from valid
-           where direction = 'money_out' and payment_date >= date_trunc('month', current_date)) as paid,
+           where direction = 'money_out' and payment_date between date_trunc('month', now() at time zone 'Asia/Kolkata')::date and (now() at time zone 'Asia/Kolkata')::date) as paid,
          (select count(*) from valid
-           where direction = 'money_out' and payment_date >= date_trunc('month', current_date)) as paid_n,
+           where direction = 'money_out' and payment_date between date_trunc('month', now() at time zone 'Asia/Kolkata')::date and (now() at time zone 'Asia/Kolkata')::date) as paid_n,
          (select coalesce(sum(dealer_paise), 0) from bal where dealer_paise > 0) as receivable,
          (select coalesce(sum(owner_paise), 0) from bal where owner_paise > 0) as payable,
          (select count(*) from (select 1 from bal where dealer_paise > 0 group by customer) c) as receivable_customers,
@@ -170,7 +171,7 @@ export const dashboardData = cache(async (ctx: AppContext): Promise<DashboardDat
       transactions: list(row.transactions).map((t) => ({
         id: String(t.id),
         date: String(t.date),
-        party: String(t.party),
+        party: String(t.party ?? ""),
         direction: t.direction === "money_out" ? "money_out" : "money_in",
         amountPaise: Number(t.amount_paise ?? 0),
         reference: t.reference ? String(t.reference) : null,

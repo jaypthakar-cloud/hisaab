@@ -48,6 +48,7 @@ export function ShipmentForm({
         deliveryLocation: { maxLen: 120 },
       }}
     >
+      <p className="font-semibold">{word("trip_required", lang)}</p>
       {shipment ? <input type="hidden" name="shipmentId" value={shipment.id} /> : null}
 
       <label className="block">
@@ -103,14 +104,15 @@ export function ShipmentForm({
         <FieldError name="truckId" />
       </label>
 
+      <p className="border-t pt-4 font-semibold">{word("trip_optional", lang)}</p>
       <label className="block">
         <span className={label}>{t("Dealer freight (₹)")}</span>
         <input
           name="dealerFreight"
           type="number"
           min="0"
-          step="1"
-          defaultValue={rupees(shipment?.dealerFreightPaise)}
+          step="0.01"
+          defaultValue={rupees(shipment?.dealerFreightPaise || null)}
           className={formInputClass}
         />
         <FieldError name="dealerFreight" />
@@ -122,21 +124,21 @@ export function ShipmentForm({
           name="truckOwnerFreight"
           type="number"
           min="0"
-          step="1"
-          defaultValue={rupees(shipment?.truckOwnerFreightPaise)}
+          step="0.01"
+          defaultValue={rupees(shipment?.truckOwnerFreightPaise || null)}
           className={formInputClass}
         />
         <FieldError name="truckOwnerFreight" />
       </label>
 
       <label className="block">
-        <span className={label}>{t("Diesel for this trip")}</span>
+        <span className={label}>{t("Diesel for this trip")} (₹)</span>
         <input
           name="diesel"
           type="number"
           min="0"
-          step="1"
-          inputMode="numeric"
+          step="0.01"
+          inputMode="decimal"
           defaultValue={rupees(shipment?.dieselPaise)}
           className={formInputClass}
         />
