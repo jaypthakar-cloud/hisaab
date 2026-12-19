@@ -127,6 +127,7 @@ export default async function EditShipmentPage({
       ...({} as (typeof trucks)[number]),
       id: shipment.truckId,
       registrationNumber: shipment.truckRegistration,
+      ownerContactId: shipment.truckOwnerContactId,
       ownerName: shipment.truckOwnerName,
     });
   }

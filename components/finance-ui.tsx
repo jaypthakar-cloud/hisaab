@@ -105,7 +105,7 @@ export function SummaryCard({
         <span className="text-base font-medium text-[#64748B]">{w(labelKey)}</span>
         {icon ? <Icon name={icon} size={18} className="shrink-0 text-[#94A3B8]" /> : null}
       </div>
-      <p className={`tabular mt-1 text-[28px] font-bold leading-tight ${TONES[tone]}`}>{value}</p>
+      <p className={`tabular mt-1 [overflow-wrap:anywhere] text-[clamp(1.125rem,5vw,1.75rem)] font-bold leading-tight ${TONES[tone]}`}>{value}</p>
       {hint ? <p className="mt-1 text-[15px] text-[#64748B]">{hint}</p> : null}
     </div>
   );
