@@ -144,7 +144,7 @@ export function ShipmentsBrowser({
           <button
             type="button"
             onClick={downloadExcel}
-            className="inline-flex min-h-[56px] w-full shrink-0 items-center justify-center rounded-xl bg-[#047857] px-6 text-lg font-bold text-white shadow-sm hover:bg-[#065F46] active:bg-[#064E3B] sm:w-auto"
+            className="inline-flex min-h-11 self-end shrink-0 items-center justify-center rounded-xl text-emerald-800 underline sm:no-underline sm:text-white sm:bg-[#047857] px-3 text-base font-bold text-white shadow-sm sm:hover:bg-[#065F46] sm:active:bg-[#064E3B] sm:w-auto"
           >
             {w("download_excel")}
           </button>
@@ -193,12 +193,12 @@ export function ShipmentsBrowser({
               </option>
             </select>
           </FilterWrap>
-          <button type="submit" className="sr-only">
+          <button type="submit" className="min-h-12 flex-1 rounded-xl bg-blue-700 px-3 font-bold text-white sm:hidden">
             <W k="search" />
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           {tabs.map((tab) => (
             <TabLink key={tab.key} href={tab.href} active={status === tab.key}>
               <W k={tab.label} />

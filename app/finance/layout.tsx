@@ -41,7 +41,7 @@ export default async function FinanceLayout({ children }: { children: React.Reac
             role={ctx.role}
           />
 
-          <main className="mx-auto w-full max-w-[1180px] flex-1 px-4 pb-[calc(4.75rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:overflow-y-auto lg:pb-10 lg:pt-7">
+          <main className="mx-auto w-full max-w-[1180px] flex-1 px-3 pb-[calc(4.25rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 lg:overflow-y-auto lg:pb-10 lg:pt-7">
             {children}
           </main>
         </div>

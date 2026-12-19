@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useRef, useEffect, useState, type ReactNode } from "react";
 import { useLang } from "@/components/lang-provider";
 import { word } from "@/lib/finance/words";
 import { money } from "@/lib/finance/amount";
@@ -33,7 +33,7 @@ export function PageHeader({
 }) {
   const w = useW();
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="broker-heading flex flex-wrap items-start justify-between gap-3 lg:gap-4">
       <div className="min-w-0">
         <h1 className="text-[28px] font-bold leading-tight text-[#0F172A] sm:text-[30px]">
           {w(titleKey)}
@@ -100,7 +100,7 @@ export function SummaryCard({
 }) {
   const w = useW();
   return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-4">
+    <div className="broker-total h-full rounded-xl border border-[#E2E8F0] bg-white p-3 lg:p-4">
       <div className="flex items-start justify-between gap-2">
         <span className="text-base font-medium text-[#64748B]">{w(labelKey)}</span>
         {icon ? <Icon name={icon} size={18} className="shrink-0 text-[#94A3B8]" /> : null}
@@ -183,7 +183,7 @@ export function TabLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`inline-flex min-h-[40px] items-center rounded-lg px-3 text-base font-semibold ${
+      className={`inline-flex min-h-[44px] items-center justify-center rounded-lg px-3 text-base font-semibold ${
         active
           ? "bg-[#1D4ED8] text-white"
           : "border border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC]"
@@ -277,41 +277,36 @@ export function Sheet({
   children: ReactNode;
 }) {
   const w = useW();
+  const panel = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    const dialog = panel.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4">
-      <div
-        className="absolute inset-0"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={w(titleKey)}
-        className="relative z-[70] max-h-[85vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-2xl"
-      >
-        <div className="mb-3 flex items-center justify-between gap-2">
+    <dialog ref={panel} aria-label={w(titleKey)} className="broker-panel"
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onClick={event => {
+        if (event.target !== event.currentTarget) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientY < bounds.top || event.clientY > bounds.bottom ||
+            event.clientX < bounds.left || event.clientX > bounds.right) onClose();
+      }}>
+      <div className="broker-panel-title flex items-center justify-between gap-2">
           <h2 className="text-xl font-bold text-[#0F172A]">{w(titleKey)}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={w("close")}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9]"
+            className="inline-flex h-12 w-12 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9]"
           >
             <Icon name="close" size={20} />
           </button>
         </div>
-        {children}
-      </div>
-    </div>
+      {children}
+    </dialog>
   );
 }
 

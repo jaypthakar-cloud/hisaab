@@ -50,7 +50,7 @@ export default async function DashboardPage({
   const net = data.receivablePaise - data.payablePaise;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="broker-home flex flex-col gap-4">
       <FlashNotice ok={params.ok} error={params.error} />
       <PageHeader
         titleKey="dashboard_title"
@@ -97,7 +97,7 @@ export default async function DashboardPage({
           tone="red"
         /></Link>
       </section>
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <section className="broker-month grid grid-cols-2 gap-3 lg:grid-cols-3">
         <SummaryCard
           labelKey="money_received"
           value={`₹${money(data.receivedPaise)}`}
@@ -133,7 +133,7 @@ export default async function DashboardPage({
         </div>
       </section>
 
-      <Card className="px-5 py-4">
+      <Card className="broker-diesel px-5 py-4">
         <p className="text-base font-medium text-[#64748B]">
           <W k="diesel_this_month" />
         </p>
@@ -143,7 +143,7 @@ export default async function DashboardPage({
       </Card>
 
       {/* Transactions and the work still open */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <section className="broker-activity grid grid-cols-1 gap-4 lg:grid-cols-3">
         <SectionCard
           titleKey="recent_transactions"
           padded={false}
@@ -223,6 +223,7 @@ export default async function DashboardPage({
 
         <SectionCard
           titleKey="pending_activities"
+          className="broker-dues"
           action={
             <span className="rounded-full bg-[#F1F5F9] px-3 py-1 text-base font-semibold text-[#475569]">
               {data.collect.length + data.pay.length} <W k="open_word" />

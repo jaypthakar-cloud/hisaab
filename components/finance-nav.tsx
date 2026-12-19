@@ -91,7 +91,7 @@ export function FinanceSidebar({ orgName, isOwner = true, extraItems }: { orgNam
       <div>
         <Link href="/finance" className="flex items-center gap-3 px-2" title={orgName}>
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1D4ED8] text-white">
-            <Icon name="trucks" size={24} />
+            <Icon name="trucks" size={22} />
           </span>
           {collapsed ? null : (
             <span className="block text-xl font-extrabold tracking-[0.12em] text-white">HISAAB</span>
@@ -223,7 +223,7 @@ export function FinanceMobileNav({ isOwner = true, extraItems }: { isOwner?: boo
     <>
       <nav
         aria-label={word("main_nav", lang)}
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-[#E2E8F0] bg-white lg:hidden"
+        className="broker-dock fixed inset-x-0 bottom-0 pb-[env(safe-area-inset-bottom)] z-20 border-t border-[#E2E8F0] bg-white lg:hidden"
       >
         <div className="grid grid-cols-5">
           {PHONE_ITEMS.map((item) => {
@@ -233,13 +233,13 @@ export function FinanceMobileNav({ isOwner = true, extraItems }: { isOwner?: boo
                 key={item.href}
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[14px] ${
+                className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 px-1 text-[14px] ${
                   isActive ? "text-[#1D4ED8]" : "text-[#64748B]"
                 }`}
               >
-                <Icon name={item.icon} size={24} />
+                <Icon name={item.icon} size={22} />
                 <span className="max-w-full truncate font-semibold">
-                  {word(item.key, lang)}
+                  {item.key === "nav_shipments" && lang === "en" ? "Trips" : word(item.key, lang)}
                 </span>
               </Link>
             );
@@ -247,9 +247,9 @@ export function FinanceMobileNav({ isOwner = true, extraItems }: { isOwner?: boo
           <button
             type="button"
             onClick={() => setMore(true)}
-            className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[14px] text-[#64748B]"
+            className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 px-1 text-[14px] text-[#64748B]"
           >
-            <Icon name="grid" size={24} />
+            <Icon name="grid" size={22} />
             <span className="font-semibold">{w("more")}</span>
           </button>
         </div>
@@ -259,6 +259,7 @@ export function FinanceMobileNav({ isOwner = true, extraItems }: { isOwner?: boo
         <Sheet titleKey="menu" onClose={() => setMore(false)}>
           <div className="flex flex-col gap-1">
             {GROUPS.flatMap((group) => group.items)
+              .filter(item => !PHONE_ITEMS.some(primary => primary.href === item.href))
               .filter((item) => isOwner || item.key !== "nav_access")
               .map((item) => moreLink(item))}
             {extraItems?.map((item) => (

@@ -73,12 +73,12 @@ export function FinanceHeader({
   const choose = (code: Language) => setLang(code);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white">
-      <div className="flex min-h-[50px] lg:min-h-[56px] items-center justify-between gap-3 px-4 sm:px-6">
+    <header className="relative lg:sticky lg:top-0 z-30 border-b border-[#E2E8F0] bg-white">
+      <div className="flex min-h-12 lg:min-h-[56px] items-center justify-between gap-1 px-2 sm:px-6">
         {/* Phone brand and desktop breadcrumb */}
         <div className="flex min-w-0 items-center gap-3">
           <Link href="/finance" className="flex items-center gap-2 lg:hidden">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8] text-white">
+            <span className="hidden min-[360px]:flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8] text-white">
               <Icon name="trucks" size={20} />
             </span>
             <span className="text-base font-extrabold tracking-[0.08em] text-[#0F172A]">HISAAB</span>
@@ -97,7 +97,7 @@ export function FinanceHeader({
           </nav>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {/* Language: one clear word and a chevron */}
           <button
             type="button"

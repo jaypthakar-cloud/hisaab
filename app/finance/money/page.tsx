@@ -175,7 +175,7 @@ export default async function MoneyPage({
       </Card>
 
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] px-4 py-4 sm:px-5">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 border-b border-[#E2E8F0] px-4 py-4 sm:px-5">
           {TABS.map((t) => (
             <TabLink key={t} href={`/finance/money?tab=${t}`} active={tab === t}>
               <W k={t} />

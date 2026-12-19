@@ -217,3 +217,67 @@ body {
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
+
+/* Keep the dialog inside the resized viewport when Android opens the keyboard. */
+html:has(.broker-panel[open]), body:has(.broker-panel[open]) { overflow: hidden; }
+.broker-panel {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(100%, 28rem);
+  max-width: 100%;
+  max-height: 90vh;
+  max-height: 90dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 4rem 5rem;
+  padding: 0 1.25rem calc(1rem + env(safe-area-inset-bottom));
+  border-radius: 1rem;
+  background: white;
+  color: #0f172a;
+}
+.broker-panel::backdrop { background: rgb(15 23 42 / .45); }
+.broker-panel-title {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: white;
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: .75rem;
+}
+.broker-payment :is(input, select) { min-width: 0; max-width: 100%; }
+@media (max-width: 1023px) {
+  .finance-canvas main { overflow-wrap: anywhere; min-width: 0; }
+  .finance-canvas main :is(input, select, textarea) { min-width: 0; max-width: 100%; scroll-margin-block: 4rem; }
+  .finance-canvas:has(:is(input, textarea):focus) .broker-dock { display: none; }
+  .broker-heading h1 { font-size: 1.375rem; }
+  .broker-home { gap: .75rem; }
+  .broker-home > .broker-heading > div:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .broker-home > .broker-heading > div:last-child:not(:first-child) {
+    display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); width: 100%; gap: .4rem;
+  }
+  .broker-home .broker-heading a {
+    min-height: 48px; padding: .4rem .25rem; white-space: normal; text-align: center;
+    font-size: .95rem; line-height: 1.3; justify-content: center;
+  }
+  .broker-home .broker-heading svg { display: none; }
+  .broker-activity { display: contents; }
+  .broker-month, .broker-diesel, .broker-activity > :not(.broker-dues) { order: 1; }
+  .broker-dues li a { min-height: 44px; }
+  .broker-total { min-width: 0; padding: .7rem; }
+  .broker-total > div:first-child svg { display: none; }
+  .broker-dock a[aria-current="page"] { background: #eff6ff; box-shadow: inset 0 3px #1d4ed8; }
+}
+@media (max-width: 639px) {
+  .broker-panel { margin: auto auto 0; max-height: 96dvh; border-radius: 1rem 1rem 0 0; padding-inline: .875rem; }
+  .broker-percent { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .375rem; }
+  .broker-percent button { padding: .375rem .125rem; overflow-wrap: anywhere; }
+  .broker-percent span { display: block; font-size: .875rem; }
+  .broker-save { position: sticky; bottom: 0; box-shadow: 0 0 0 .35rem white; }
+  .broker-payment { gap: .6rem; }
+  .finance-canvas main .broker-heading > div:has(> button) { width: 100%; }
+}
+@media (max-height: 440px) {
+  .broker-panel { max-height: 100dvh; }
+  .broker-panel-title, .broker-save { position: static; }
+}

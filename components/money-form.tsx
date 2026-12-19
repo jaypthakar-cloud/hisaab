@@ -45,7 +45,7 @@ export function MoneyForm({
   return (
     <CheckForm
       action={action}
-      className="flex flex-col gap-3"
+      className="broker-payment flex flex-col gap-3"
       rules={{
         shipmentId: { required: scoped, select: true },
         amount: { required: true, amount: true },
@@ -89,11 +89,11 @@ export function MoneyForm({
 
       {selected && remaining !== null && (
         <div className="rounded-xl bg-slate-50 p-3">
-          <div className="flex flex-wrap gap-2">
+          <div className="broker-percent flex flex-wrap gap-2">
             {[80,90,100].map(percent => (
               <button type="button" key={percent} className="min-h-11 rounded-lg border border-blue-200 bg-white px-3 font-semibold text-blue-800"
                 onClick={() => setAmount(String(Math.round(selected.outstandingPaise * percent / 100) / 100))}>
-                {percent}% · ₹{money(Math.round(selected.outstandingPaise * percent / 100))}
+                <strong>{percent}%</strong> <span>₹{money(Math.round(selected.outstandingPaise * percent / 100))}</span>
               </button>
             ))}
           </div>
@@ -125,7 +125,7 @@ function SavePayment({direction,tone,blocked}: {direction:string; tone:string; b
   return (
     <button
         type="submit" disabled={blocked || pending}
-        className={`disabled:opacity-50 min-h-[52px] rounded-lg px-4 text-lg font-bold text-white ${
+        className={`broker-save disabled:opacity-50 min-h-[52px] rounded-lg px-4 text-lg font-bold text-white ${
           tone === "in" ? "bg-blue-700 hover:bg-blue-800" : "bg-red-700 hover:bg-red-800"
         }`}
       >
