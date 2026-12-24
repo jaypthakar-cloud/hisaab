@@ -45,31 +45,33 @@ export async function createContact(ctx: AppContext, input: ContactInput): Promi
 
     // The same phone number is the same person. Reuse that row and add the new
     // role instead of making a second contact with the same name and number.
-    const existing = await sql.query(
-      `select id from contacts
-       where broker_id = $1 and app.normalize_phone(phone) = app.normalize_phone($2)
-       limit 1`,
-      [ctx.orgId, parsed.phone],
-    );
-    if (existing.rows.length > 0) {
-      const contactId = String(existing.rows[0].id);
-      for (const role of parsed.roles) {
-        await ensureContactRole(sql, ctx, contactId, role);
-      }
+    // A blank number cannot identify a person. For a match, merge the roles
+    // and optional details in one statement, retaining the existing role order.
+    if (parsed.phone.trim()) {
       const reused = await sql.query(
-        `update contacts set
-           company_name = coalesce(company_name, $3),
-           address = coalesce(address, $4)
-         where broker_id = $1 and id = $2
-         returning *`,
-        [ctx.orgId, contactId, parsed.companyName ?? null, parsed.address ?? null],
+        `update contacts c set
+           roles = c.roles || array(
+             select distinct r from unnest($3::contact_role[]) as incoming(r)
+             where not (r = any(c.roles))
+           ),
+           company_name = coalesce(c.company_name, $4),
+           address = coalesce(c.address, $5)
+         where c.broker_id = $1 and c.id = (
+           select id from contacts where broker_id = $1
+             and app.normalize_phone(phone) = app.normalize_phone($2)
+           limit 1
+         )
+         returning c.*`,
+        [ctx.orgId, parsed.phone, toPgArray(parsed.roles), parsed.companyName ?? null, parsed.address ?? null],
       );
-      const contact = mapContact(reused.rows[0]);
-      await audit(sql, ctx, "contact.reused", "contact", contactId, {
-        name: contact.name,
-        roles: contact.roles,
-      });
-      return contact;
+      if (reused.rows.length > 0) {
+        const contact = mapContact(reused.rows[0]);
+        await audit(sql, ctx, "contact.reused", "contact", contact.id, {
+          name: contact.name,
+          roles: contact.roles,
+        });
+        return contact;
+      }
     }
 
     const result = await sql.query(

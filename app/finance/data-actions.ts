@@ -154,7 +154,7 @@ export async function savePersonAction(formData: FormData): Promise<{ name: stri
       companyName: optionalStr(formData, "companyName") ?? null,
       roles: contactRoles(formData),
     });
-    revalidatePath("/finance", "layout");
+    // Dynamic finance screens refresh on the client after the write is confirmed.
     return { name: contact.name };
   } catch (error) {
     return { error: messageFor(error, lang) };

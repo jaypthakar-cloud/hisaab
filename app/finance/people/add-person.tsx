@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useFormStatus } from "react-dom";
+import { useRouter } from "next/navigation";
 import { useLangText } from "@/components/t";
 import { CheckForm, FieldError } from "@/components/form-check";
 import { btnPrimary, btnSecondary } from "@/lib/finance/ui-classes";
@@ -9,12 +11,45 @@ import { savePersonAction } from "../data-actions";
 type Role = "truck_owner" | "dealer";
 const field = "mt-1 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base font-normal";
 
+// React exposes the pending submit before the server action resolves.
+function SaveFields({ children, close }: { children: ReactNode; close: () => void }) {
+  const { pending } = useFormStatus();
+  const text = useLangText();
+  return (
+    <fieldset disabled={pending} aria-busy={pending} className="grid min-w-0 gap-4">
+      {children}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className={btnPrimary + " grow disabled:opacity-75"}>
+          {pending && <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent motion-reduce:animate-none" />}
+          <span aria-live="polite">
+            {pending ? text("Saving…", "सेव हो रहा है…", "સેવ થઈ રહ્યું છે…") : text("Save", "सेव करें", "સેવ કરો")}
+          </span>
+        </button>
+        <button type="button" className={btnSecondary} onClick={close}>
+          {text("Cancel", "रद्द करें", "રદ કરો")}
+        </button>
+      </div>
+    </fieldset>
+  );
+}
+
 export function AddPersonForm({ only }: { only?: Role }) {
   const text = useLangText();
   const [role, choose] = useState<Role | null>(null);
   const [saved, setSaved] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  const saving = useRef(false);
+  const needsRefresh = useRef(false);
+
+  // Let the confirmation render first. Refresh the current list in the background.
+  useEffect(() => {
+    if (saved && needsRefresh.current) {
+      needsRefresh.current = false;
+      router.refresh();
+    }
+  }, [saved, router]);
+
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [company, setCompany] = useState("");
@@ -30,21 +65,22 @@ export function AddPersonForm({ only }: { only?: Role }) {
   }
 
   async function save(data: FormData) {
-    if (busy) return;
-    setBusy(true);
+    if (saving.current) return;
+    saving.current = true;
     setError("");
     try {
       const result = await savePersonAction(data);
       if ("error" in result) {
         setError(result.error);
       } else {
+        needsRefresh.current = true;
         setSaved(result.name);
         close();
       }
     } catch {
       setError(text("Could not confirm save. Check your contacts.", "सेव की पुष्टि नहीं हुई। संपर्क देखें।", "સેવ થયાની ખાતરી થઈ નથી. સંપર્કો જુઓ."));
     } finally {
-      setBusy(false);
+      saving.current = false;
     }
   }
 
@@ -78,7 +114,7 @@ export function AddPersonForm({ only }: { only?: Role }) {
   return (
     <CheckForm action={save} rules={{ name: { required: true }, phone: { phone: true } }}
       className="max-w-xl rounded-2xl border border-slate-200 bg-white p-4 text-base text-slate-900">
-      <fieldset disabled={busy} className="grid min-w-0 gap-4">
+      <SaveFields close={close}>
         <legend className="mb-3 text-xl font-bold">{dealer ? addDealer : addOwner}</legend>
         <input type="hidden" name="role" value={both ? "both" : role} />
         <div>
@@ -114,15 +150,7 @@ export function AddPersonForm({ only }: { only?: Role }) {
           </label>
         </details>
         {error && <p role="alert" className="text-red-700">{error}</p>}
-        <div className="flex flex-wrap gap-2">
-          <button type="submit" className={btnPrimary + " grow"}>
-            {busy ? text("Saving…", "सेव हो रहा है…", "સેવ થઈ રહ્યું છે…") : text("Save", "सेव करें", "સેવ કરો")}
-          </button>
-          <button type="button" className={btnSecondary} onClick={close}>
-            {text("Cancel", "रद्द करें", "રદ કરો")}
-          </button>
-        </div>
-      </fieldset>
+      </SaveFields>
     </CheckForm>
   );
 }
