@@ -1,6 +1,7 @@
 "use client";
 
 
+import { parseRupeeInput } from "@/lib/finance/amount-input";
 import { money } from "@/lib/finance/amount";
 import { useRef, useState } from "react";
 
@@ -36,7 +37,8 @@ export function MoneyForm({
   const [trip, setTrip] = useState(defaultShipmentId ?? "");
   const [amount, setAmount] = useState("");
   const selected = shipments.find(s => s.id === trip);
-  const remaining = selected ? selected.outstandingPaise - Math.round(Number(amount) * 100) : null;
+  const paise = amount.trim() ? parseRupeeInput(amount) : 0;
+  const remaining = selected && paise !== null ? selected.outstandingPaise - paise : null;
   const key = useRef<string | null>(null);
   async function savePayment(data: FormData) {
     // Create only on a real user submission, so SSR and hydration agree.
@@ -51,6 +53,7 @@ export function MoneyForm({
   return (
     <CheckForm
       save={savePayment}
+      recoveryHref={trip ? "/finance/shipments/" + trip : "/finance/money"}
       className="broker-payment flex flex-col gap-3"
       rules={{
         shipmentId: { required: scoped, select: true },
@@ -82,9 +85,7 @@ export function MoneyForm({
         {text("Amount (₹)", "राशि (₹)", "રકમ (₹)")}
         <input
           name="amount"
-          type="number"
-          min="0.01" required
-          step="0.01"
+          type="text" required
           inputMode="decimal"
           value={amount} onChange={e => setAmount(e.target.value)}
           className={field}

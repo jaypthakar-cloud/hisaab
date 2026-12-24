@@ -22,6 +22,7 @@ import { recordPayment, reverseTransaction } from "@/lib/finance/payments";
 import { createExpense, deleteExpense, updateExpense, type ExpenseCategory } from "@/lib/finance/expenses";
 import { createTranslator, getLanguageFromCookie } from "@/lib/finance/translations";
 import { formatMoney } from "@/lib/finance/ui";
+import { parseRupeeInput } from "@/lib/finance/amount-input";
 import { todayIso } from "@/lib/format";
 import type { ContactRole } from "@/lib/finance/types";
 import { messageFor, numField, optionalStr, redirectWith, str } from "@/lib/action-utils";
@@ -82,11 +83,9 @@ function rupeesToPaise(
     if (emptyIsZero) return 0;
     throw new UserFacingError(label);
   }
-  const value = Number(raw);
-  if (!Number.isFinite(value) || value < 0) {
-    throw new UserFacingError(label);
-  }
-  return Math.round(value * 100);
+  const value = parseRupeeInput(raw);
+  if (value === null) throw new UserFacingError(label);
+  return value;
 }
 
 /** An empty name still saves, so the row can be read and edited later. */
@@ -307,7 +306,6 @@ export async function recordPaymentAction(formData: FormData) {
     async (ctx) => {
       const direction = str(formData, "direction") === "money_out" ? "money_out" : "money_in";
       const shipmentId = str(formData, "shipmentId") || null;
-      if (!/^(?:\d+|\d*\.\d{1,2})$/.test(str(formData, "amount"))) throw new UserFacingError("error_amount");
       const amountPaise = rupeesToPaise(formData, "amount", "error_amount");
       if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) throw new UserFacingError("error_amount");
 

@@ -40,6 +40,7 @@ export function ShipmentForm({
   return (
     <CheckForm
       save={action}
+      recoveryHref={shipment ? "/finance/shipments/" + shipment.id : "/finance/shipments"}
       className="mt-4 space-y-4 rounded-2xl border border-slate-200 bg-white p-3 sm:p-5"
       rules={{
         dealerContactId: { required: true, select: true },
@@ -69,9 +70,7 @@ export function ShipmentForm({
         <span className={label}><L en="Dealer will pay you (₹)" hi="डीलर आपको देगा (₹)" gu="ડીલર તમને આપશે (₹)" /></span>
         <input
           name="dealerFreight"
-          type="number"
-          min="0"
-          step="0.01"
+          type="text"
           inputMode="decimal"
           defaultValue={rupees(shipment?.dealerFreightPaise || null)}
           className={formInputClass}
@@ -83,9 +82,7 @@ export function ShipmentForm({
         <span className={label}><L en="You will pay the truck owner (₹)" hi="आप ट्रक मालिक को देंगे (₹)" gu="તમે ટ્રક માલિકને આપશો (₹)" /></span>
         <input
           name="truckOwnerFreight"
-          type="number"
-          min="0"
-          step="0.01"
+          type="text"
           inputMode="decimal"
           defaultValue={rupees(shipment?.truckOwnerFreightPaise || null)}
           className={formInputClass}
@@ -102,9 +99,7 @@ export function ShipmentForm({
         <span className={label}>{t("Diesel for this trip")} (₹)</span>
         <input
           name="diesel"
-          type="number"
-          min="0"
-          step="0.01"
+          type="text"
           inputMode="decimal"
           defaultValue={rupees(shipment?.dieselPaise)}
           className={formInputClass}

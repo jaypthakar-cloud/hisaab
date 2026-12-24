@@ -29,6 +29,7 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
     <div className="flex flex-col gap-4">
       <CheckForm
         save={saveExpenseAction}
+        recoveryHref="/finance/expenses"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2"
         rules={{
           amount: { amount: true, allowZero: true },

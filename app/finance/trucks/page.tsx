@@ -98,6 +98,7 @@ export default async function TrucksPage({
         <CheckForm
           key={params.saved}
           save={addTruckAction}
+          recoveryHref="/finance/trucks"
           className="grid grid-cols-1 gap-4 sm:grid-cols-2"
           rules={{
             registrationNumber: { maxLen: 24 },

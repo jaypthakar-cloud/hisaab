@@ -10,6 +10,8 @@
 
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { parseRupeeInput } from "@/lib/finance/amount-input";
 import { useLangText } from "@/components/t";
 
 export interface FieldRule {
@@ -46,6 +48,7 @@ export type SaveResult = { error: string } | { href: string };
 export function CheckForm({
   action,
   save,
+  recoveryHref,
   rules = {},
   className,
   children,
@@ -53,6 +56,7 @@ export function CheckForm({
   action?: (formData: FormData) => void | Promise<void>;
   /** A structured save keeps the actual form mounted on server rejection. */
   save?: (formData: FormData) => Promise<SaveResult>;
+  recoveryHref?: string;
   rules?: RuleSet;
   className?: string;
   children: ReactNode;
@@ -91,11 +95,16 @@ export function CheckForm({
     }
   }
 
-  const check = (data: FormData): Record<string, string> => {
+  const check = (data: FormData, form: HTMLFormElement): Record<string, string> => {
     const found: Record<string, string> = {};
     for (const [name, rule] of Object.entries(rules)) {
       const raw = data.get(name);
       const value = typeof raw === "string" ? raw.trim() : "";
+      const input = form.elements.namedItem(name);
+      if (rule.amount && input instanceof HTMLInputElement && input.validity.badInput) {
+        found[name] = text("Enter a valid amount in rupees.", "रुपये में सही रकम डालें।", "રૂપિયામાં સાચી રકમ દાખલ કરો.");
+        continue;
+      }
       if (rule.required && value === "") {
         found[name] = rule.select
           ? text("Choose one option.", "एक विकल्प चुनें।", "એક વિકલ્પ પસંદ કરો.")
@@ -103,12 +112,9 @@ export function CheckForm({
         continue;
       }
       if (value === "") continue;
-      if (rule.amount && (!Number.isFinite(Number(value)) || (rule.allowZero ? Number(value) < 0 : Number(value) <= 0))) {
-        found[name] = rule.allowZero ? text("Enter zero or a positive amount.", "शून्य या उससे ज़्यादा रकम डालें।", "શૂન્ય કે તેથી વધુ રકમ દાખલ કરો.") : text(
-          "Enter an amount above zero.",
-          "शून्य से ज़्यादा रकम डालें।",
-          "શૂન્યથી વધુ રકમ દાખલ કરો.",
-        );
+      const paise = rule.amount ? parseRupeeInput(value) : null;
+      if (rule.amount && (paise === null || (!rule.allowZero && paise === 0))) {
+        found[name] = text("Enter a valid amount in rupees (up to 2 decimal places).", "रुपये में सही रकम डालें (दशमलव के बाद अधिकतम 2 अंक)।", "રૂપિયામાં સાચી રકમ દાખલ કરો (દશાંશ પછી વધુમાં વધુ 2 અંક).");
       } else if (rule.phone && days(value) < 10) {
         found[name] = text(
           "Enter a phone number with at least 10 digits.",
@@ -135,7 +141,7 @@ export function CheckForm({
         onSubmit={(event) => {
           const data = new FormData(event.currentTarget);
           if (save && locked.current) { event.preventDefault(); return; }
-          const found = check(data);
+          const found = check(data, event.currentTarget);
           const names = Object.keys(found);
           setErrors(found);
           if (names.length > 0) {
@@ -153,7 +159,10 @@ export function CheckForm({
         }}
       >
         {saved && <p role="status" className="rounded-xl bg-green-50 p-3 font-semibold text-green-800">{text("Saved. Opening your record…", "सेव हो गया। रिकॉर्ड खोल रहे हैं…", "સેવ થઈ ગયું. નોંધ ખોલી રહ્યા છીએ…")}</p>}
-        {saveError && <p ref={errorRef} role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 font-semibold text-red-800">{saveError}</p>}
+        {saveError && <div className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3">
+          <p ref={errorRef} role="alert" className="font-semibold text-red-800">{saveError}</p>
+          {uncertain && recoveryHref && <Link href={recoveryHref} className="inline-flex min-h-11 items-center rounded-lg bg-white px-3 font-semibold text-blue-800 underline">{text("Check saved records", "सेव हुए रिकॉर्ड देखें", "સેવ થયેલી નોંધ તપાસો")}</Link>}
+        </div>}
         {save ? <fieldset className="contents" disabled={pending || uncertain} aria-busy={pending}>{children}</fieldset> : children}
         {saveError && <p role="status" className="text-sm text-slate-700">{text("Your entered details are still here.", "आपकी भरी जानकारी अभी भी यहाँ है।", "તમે ભરેલી વિગતો હજી અહીં છે.")}</p>}
       </form>
