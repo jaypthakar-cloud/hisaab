@@ -70,8 +70,6 @@ export default async function DashboardPage({
         }
       />
 
-      <QuickFind />
-      {ctx.canWrite && <AddPersonForm />}
       <section className="grid grid-cols-2 gap-3">
         <Link href="/finance/money?tab=receivables" className="rounded-xl hover:ring-2 hover:ring-blue-500"><SummaryCard
           labelKey="pending_receivables"
@@ -98,6 +96,8 @@ export default async function DashboardPage({
           tone="red"
         /></Link>
       </section>
+      <QuickFind />
+      {ctx.canWrite && <AddPersonForm />}
       <section className="broker-month grid grid-cols-2 gap-3 lg:grid-cols-3">
         <SummaryCard
           labelKey="money_received"

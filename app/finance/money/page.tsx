@@ -47,6 +47,7 @@ export default async function MoneyPage({
   searchParams: Promise<{
     tab?: string;
     ok?: string;
+    saved?: string;
     error?: string;
     contactId?: string;
     direction?: string;
@@ -113,7 +114,7 @@ export default async function MoneyPage({
         titleKey="money_title"
         subKey="money_sub"
         actions={ctx.canWrite &&
-          <MoneyActions origin={origin} returnTo={returnTo} scoped={scoped} key={`${prefillContactId}-${params.trip}-${prefillDirection}-${defaultInId}-${defaultOutId}-${params.ok}-${params.error}`}
+          <MoneyActions origin={origin} returnTo={returnTo} scoped={scoped} key={`${prefillContactId}-${params.trip}-${prefillDirection}-${defaultInId}-${defaultOutId}-${params.ok}-${params.error}-${params.saved}`}
             toReceive={toReceive}
             toPay={toPay}
             initialOpen={unavailable ? null :

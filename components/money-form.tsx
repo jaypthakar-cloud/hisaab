@@ -2,7 +2,7 @@
 
 
 import { money } from "@/lib/finance/amount";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useLangText } from "@/components/t";
 import { CheckForm, FieldError, useSavePending, type SaveResult } from "@/components/form-check";
@@ -37,14 +37,20 @@ export function MoneyForm({
   const [amount, setAmount] = useState("");
   const selected = shipments.find(s => s.id === trip);
   const remaining = selected ? selected.outstandingPaise - Math.round(Number(amount) * 100) : null;
-  const [key] = useState(() => Math.random().toString(36).slice(2));
+  const key = useRef<string | null>(null);
+  async function savePayment(data: FormData) {
+    // Create only on a real user submission, so SSR and hydration agree.
+    if (!key.current) key.current = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+    data.set("idempotencyKey", key.current);
+    return action(data);
+  }
 
   const field = "mt-1 min-h-[48px] w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900";
   const label = "flex flex-col gap-1 text-base font-semibold text-slate-800";
 
   return (
     <CheckForm
-      save={action}
+      save={savePayment}
       className="broker-payment flex flex-col gap-3"
       rules={{
         shipmentId: { required: scoped, select: true },
@@ -54,7 +60,6 @@ export function MoneyForm({
     >
       <input type="hidden" name="origin" value={origin} />
       <input type="hidden" name="direction" value={direction} />
-      <input type="hidden" name="idempotencyKey" value={key} />
 
       <label className={label}>
         {text("Shipment", "भाड़ा", "ભાડું")}

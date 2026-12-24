@@ -5,7 +5,9 @@ import { addTruckAction } from "@/app/finance/data-actions";
 import { FlashNotice } from "@/app/finance/flash-notice";
 import { Card, EmptyLine, PageHeader, W } from "@/components/finance-ui";
 import { L } from "@/components/t";
+import { ShipmentSaveButton } from "@/components/shipment-save-button";
 import { CheckForm, FieldError } from "@/components/form-check";
+import { T } from "@/components/t";
 import { localizedMetadata } from "@/lib/finance/metadata";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +22,7 @@ const label = "mb-1 block text-base font-semibold text-[#334155]";
 export default async function TrucksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; error?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; saved?: string }>;
 }) {
   const ctx = await requireContext();
   const params = await searchParams;
@@ -94,7 +96,8 @@ export default async function TrucksPage({
           <W k="add_truck" />
         </h2>
         <CheckForm
-          action={addTruckAction}
+          key={params.saved}
+          save={addTruckAction}
           className="grid grid-cols-1 gap-4 sm:grid-cols-2"
           rules={{
             registrationNumber: { maxLen: 24 },
@@ -143,12 +146,7 @@ export default async function TrucksPage({
               <FieldError name="vehicleType" />
             </div>
             <div className="flex items-end">
-              <button
-                type="submit"
-                className="min-h-[44px] rounded-lg bg-[#1D4ED8] px-5 text-base font-semibold text-white"
-              >
-                <W k="save" />
-              </button>
+              <ShipmentSaveButton label={<T k="save" />} />
             </div>
         </CheckForm>
       </Card>

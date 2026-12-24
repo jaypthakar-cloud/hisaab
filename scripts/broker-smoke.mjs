@@ -46,7 +46,10 @@ try {
   assert.equal(await page.locator('[name=dealerFreight]').inputValue(), "20000");
   assert.equal(await page.locator('[name=truckOwnerFreight]').inputValue(), "25000");
   console.log("PASS: add dealer/owner/truck without losing amounts");
-  await page.locator("main details summary").first().click();
+  const more = page.locator("main details summary").first();
+  await more.scrollIntoViewIfNeeded();
+  if (!(await more.evaluate(el => el.parentElement.open))) await more.click();
+  await page.locator("[name=referenceNumber]").waitFor({state:"visible",timeout:15_000});
   await fill("referenceNumber", "QA-TRIP-1");
   await page.getByRole("button", { name: "Save trip", exact: true }).click();
   await waitPath(/\/finance\/shipments\/[\w-]+\?ok=/);
@@ -63,7 +66,10 @@ try {
   console.log("PASS: repeat dealer, owner and truck selectable again");
   await fill("dealerFreight", "0");
   await fill("truckOwnerFreight", "25000");
-  await page.locator("main details summary").first().click();
+  const moreAgain = page.locator("main details summary").first();
+  await moreAgain.scrollIntoViewIfNeeded();
+  if (!(await moreAgain.evaluate(el => el.parentElement.open))) await moreAgain.click();
+  await page.locator("[name=referenceNumber]").waitFor({state:"visible",timeout:15_000});
   await fill("referenceNumber", "QA-TRIP-1");
   await page.getByRole("button", { name: "Save trip", exact: true }).click();
   await page.getByRole("alert").first().waitFor();
@@ -91,6 +97,7 @@ try {
   console.log("PASS: no horizontal overflow at 390px");
 } catch (error) {
   console.error("Failed at", page.url(), await page.locator("main").innerText().catch(() => ""));
+  if(process.env.HISAAB_SMOKE_SCREENSHOT) await page.screenshot({path:process.env.HISAAB_SMOKE_SCREENSHOT,fullPage:true}).catch(()=>{});
   throw error;
 } finally {
   await browser.close();

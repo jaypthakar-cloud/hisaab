@@ -61,6 +61,7 @@ export function CheckForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [saved, setSaved] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const locked = useRef(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
@@ -78,6 +79,7 @@ export function CheckForm({
         locked.current = false;
         setPending(false);
       } else {
+        setSaved(true);
         router.replace(result.href);
       }
     } catch {
@@ -127,6 +129,8 @@ export function CheckForm({
       <form
         noValidate
         action={action}
+        method={save ? "post" : undefined}
+        data-broker-draft={save ? "" : undefined}
         className={className}
         onSubmit={(event) => {
           const data = new FormData(event.currentTarget);
@@ -148,6 +152,7 @@ export function CheckForm({
           }
         }}
       >
+        {saved && <p role="status" className="rounded-xl bg-green-50 p-3 font-semibold text-green-800">{text("Saved. Opening your record…", "सेव हो गया। रिकॉर्ड खोल रहे हैं…", "સેવ થઈ ગયું. નોંધ ખોલી રહ્યા છીએ…")}</p>}
         {saveError && <p ref={errorRef} role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 font-semibold text-red-800">{saveError}</p>}
         {save ? <fieldset className="contents" disabled={pending || uncertain} aria-busy={pending}>{children}</fieldset> : children}
         {saveError && <p role="status" className="text-sm text-slate-700">{text("Your entered details are still here.", "आपकी भरी जानकारी अभी भी यहाँ है।", "તમે ભરેલી વિગતો હજી અહીં છે.")}</p>}

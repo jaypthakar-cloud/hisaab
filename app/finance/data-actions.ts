@@ -61,7 +61,9 @@ async function runInteractive(
     return { error: formatError ? formatError(error) : messageFor(error, lang) };
   }
   revalidatePath("/finance", "layout");
-  return { href: destination.includes("?") ? destination + "&ok=" + encodeURIComponent(okKey) : redirectWith(destination, { ok: okKey }) };
+  const next = destination.includes("?") ? destination + "&ok=" + encodeURIComponent(okKey) : redirectWith(destination, { ok: okKey });
+  // Unique successful-save marker lets same-page forms reset only after a confirmed write.
+  return { href: next + "&saved=" + randomUUID() };
 }
 
 /**
@@ -211,7 +213,7 @@ export async function saveTripTruckAction(formData: FormData): Promise<
 }
 
 export async function addTruckAction(formData: FormData) {
-  await run("/finance/trucks", "truck added", async (ctx) => {
+  return runInteractive("/finance/trucks", "truck added", async (ctx) => {
     let ownerContactId = str(formData, "ownerContactId");
     if (!ownerContactId) ownerContactId = await placeholderOwnerId(ctx);
     await createTruck(ctx, {
@@ -368,7 +370,7 @@ function expenseDate(formData: FormData): string {
 /** Adds a new expense, or saves an existing one when the form carries an id. */
 export async function saveExpenseAction(formData: FormData) {
   const id = optionalStr(formData, "id");
-  await run("/finance/expenses", id ? "expense updated" : "expense added", async (ctx) => {
+  return runInteractive("/finance/expenses", id ? "expense updated" : "expense added", async (ctx) => {
     const input = {
       category: expenseCategory(formData),
       amountPaise: rupeesToPaise(formData, "amount", "error_amount", true),
