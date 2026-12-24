@@ -95,6 +95,62 @@ try {
   console.log("PASS: overpayment blocked; ₹22,500 paid once; ₹2,500 payable and ₹20,000 receivable persist on reload");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   console.log("PASS: no horizontal overflow at 390px");
+  // A receipt must not reduce the truck owner's balance.
+  await page.getByRole("link", { name: /record receipt/i }).click();
+  await page.locator('[name=amount]').waitFor();
+  await fill("amount", "5000");
+  await page.getByRole("button", { name: "Record receipt", exact: true }).last().click();
+  await waitPath(/\/finance\/shipments\/[\w-]+\?ok=/);
+  ui = await page.locator("main").innerText();
+  assert.match(ui, /15,000/);
+  assert.match(ui, /2,500/);
+  console.log("PASS: ₹5,000 receipt affects only the dealer side");
+  await page.goto(base + "/finance", { timeout: 120_000 });
+  await page.locator("main input[name=q]").fill("Synthetic Dealer");
+  await page.locator("main").getByRole("button", { name: "Search", exact: true }).click();
+  await waitPath(/\/finance\/find/);
+  await page.locator("main").getByRole("link", { name: /Synthetic Dealer/ }).first().click();
+  await waitPath(/\/finance\/people\//);
+  assert.match(await page.locator("main").innerText(), /15,000/);
+  console.log("PASS: repeat party search exposes the outstanding receipt");
+  await page.goto(base + "/finance/expenses/new", { timeout: 120_000 });
+  await fill("amount", "450");
+  await fill("paidTo", "Synthetic Toll");
+  await page.getByRole("button", { name: "Save expense", exact: true }).click();
+  await waitPath(/\/finance\/expenses\?ok=/);
+  assert.match(await page.locator("main").innerText(), /450/);
+  console.log("PASS: expense saved and visible");
+  await page.goto(base + "/finance/trucks", { timeout: 120_000 });
+  for (const plate of ["GJ06QA2345", "GJ06QA3456"]) {
+    await fill("registrationNumber", plate);
+    await page.locator('[name=ownerContactId]').selectOption(selected.truckOwnerContactId);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.locator("main").getByText(plate, { exact: true }).first().waitFor();
+    await page.locator('[name=registrationNumber]').waitFor({state:"visible"});
+    assert.equal(await page.locator('[name=registrationNumber]').inputValue(), "");
+  }
+  console.log("PASS: two consecutive truck saves reset the form");
+  const routes=["/finance","/finance/shipments","/finance/shipments/new","/finance/owners","/finance/dealers","/finance/people","/finance/trucks","/finance/drivers","/finance/money","/finance/transactions","/finance/expenses","/finance/summary","/finance/profile"];
+  for (const [language,label,script] of [["gu","ગુજરાતી",/[\u0A80-\u0AFF]/],["hi","हिंदी",/[\u0900-\u097F]/]]) {
+    await page.locator("header button[aria-haspopup=dialog]").first().click();
+    await page.getByRole("button",{name:label,exact:true}).click();
+    await page.locator("header").getByText(label,{exact:true}).waitFor();
+    for (const route of routes) {
+      const response=await page.goto(base+route,{timeout:120_000});
+      assert.equal(response?.status(),200,language+" "+route);
+      const body=await page.locator("main").innerText();
+      assert.match(body,script,language+" "+route);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,language+" overflow "+route);
+    }
+    console.log("PASS: "+language+" 13 mobile routes render, language persists and no horizontal overflow");
+  }
+  await page.setViewportSize({width:1440,height:900});
+  for (const route of ["/finance","/finance/shipments/new","/finance/money","/finance/trucks","/finance/summary"]) {
+    const response=await page.goto(base+route,{timeout:120_000});
+    assert.equal(response?.status(),200,route);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,route);
+  }
+  console.log("PASS: five major desktop screens render without overflow");
 } catch (error) {
   console.error("Failed at", page.url(), await page.locator("main").innerText().catch(() => ""));
   if(process.env.HISAAB_SMOKE_SCREENSHOT) await page.screenshot({path:process.env.HISAAB_SMOKE_SCREENSHOT,fullPage:true}).catch(()=>{});
