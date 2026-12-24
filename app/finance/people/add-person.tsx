@@ -12,7 +12,7 @@ type Role = "truck_owner" | "dealer";
 const field = "mt-1 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base font-normal";
 
 // React exposes the pending submit before the server action resolves.
-function SaveFields({ children, close }: { children: ReactNode; close: () => void }) {
+export function SaveFields({ children, close }: { children: ReactNode; close: () => void }) {
   const { pending } = useFormStatus();
   const text = useLangText();
   return (
@@ -33,9 +33,15 @@ function SaveFields({ children, close }: { children: ReactNode; close: () => voi
   );
 }
 
-export function AddPersonForm({ only }: { only?: Role }) {
+type SavedPerson = Exclude<Awaited<ReturnType<typeof savePersonAction>>, { error: string }>;
+
+export function AddPersonForm({ only, onSaved, onCancel }: {
+  only?: Role;
+  onSaved?: (person: SavedPerson) => void;
+  onCancel?: () => void;
+}) {
   const text = useLangText();
-  const [role, choose] = useState<Role | null>(null);
+  const [role, choose] = useState<Role | null>(onSaved && only ? only : null);
   const [saved, setSaved] = useState("");
   const [error, setError] = useState("");
   const router = useRouter();
@@ -73,6 +79,10 @@ export function AddPersonForm({ only }: { only?: Role }) {
       if ("error" in result) {
         setError(result.error);
       } else {
+        if (onSaved) {
+          onSaved(result);
+          return;
+        }
         needsRefresh.current = true;
         setSaved(result.name);
         close();
@@ -114,7 +124,7 @@ export function AddPersonForm({ only }: { only?: Role }) {
   return (
     <CheckForm action={save} rules={{ name: { required: true }, phone: { phone: true } }}
       className="max-w-xl rounded-2xl border border-slate-200 bg-white p-4 text-base text-slate-900">
-      <SaveFields close={close}>
+      <SaveFields close={onCancel ?? close}>
         <legend className="mb-3 text-xl font-bold">{dealer ? addDealer : addOwner}</legend>
         <input type="hidden" name="role" value={both ? "both" : role} />
         <div>

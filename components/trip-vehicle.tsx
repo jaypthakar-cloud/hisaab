@@ -1,69 +1,177 @@
 "use client";
 
-import { useState } from "react";
-import { FieldError } from "@/components/form-check";
-import { createTranslator, type Language } from "@/lib/finance/translations";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { CheckForm, FieldError } from "@/components/form-check";
+import { useLangText } from "@/components/t";
 import { formInputClass } from "@/components/ui";
-import type { Truck } from "@/lib/finance/types";
+import { AddPersonForm, SaveFields } from "@/app/finance/people/add-person";
+import { saveTripTruckAction } from "@/app/finance/data-actions";
+import { createTranslator, type Language } from "@/lib/finance/translations";
+import type { ContactRole, Truck } from "@/lib/finance/types";
 
-export function TripVehicle({owners,trucks,lang,initialOwner,initialTruck}: {
-  owners: {id:string; name:string; phone:string | null}[];
-  trucks: Pick<Truck,"id"|"ownerContactId"|"registrationNumber"|"ownerName">[];
+type Person = { id: string; name: string; phone: string | null };
+type Vehicle = Pick<Truck, "id" | "ownerContactId" | "registrationNumber" | "ownerName">;
+type Choice = ContactRole | "truck";
+
+function include<T extends { id: string }>(rows: T[], item: T) {
+  return [item, ...rows.filter(row => row.id !== item.id)];
+}
+
+export function TripVehicle({ dealers, owners, trucks, lang, initialDealer, initialOwner, initialTruck, canAdd = false }: {
+  dealers?: Person[];
+  owners: Person[];
+  trucks: Vehicle[];
   lang: Language;
+  initialDealer?: string;
   initialOwner?: string;
   initialTruck?: string;
+  canAdd?: boolean;
 }) {
-  const [owner,setOwner] = useState(initialOwner ?? "");
-  const [truck,setTruck] = useState(initialTruck ?? "");
+  const [dealer, setDealer] = useState(initialDealer ?? "");
+  const [owner, setOwner] = useState(initialOwner ?? "");
+  const [truck, setTruck] = useState(initialTruck ?? "");
+  const [people, setPeople] = useState<(Person & { roles: ContactRole[] })[]>([]);
+  const [addedTrucks, setAddedTrucks] = useState<Vehicle[]>([]);
+  const [adding, setAdding] = useState<Choice | null>(null);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [registration, setRegistration] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
   const { t } = createTranslator(lang);
-  const label = "mb-1 block text-base font-semibold text-slate-700";
-  return <div className="grid gap-4 sm:grid-cols-2">
-      <label className="block">
-        <span className={label}>{t("truck_owner")}</span>
-        <select
-          name="truckOwnerContactId"
-          value={owner} onChange={event => {
-            const id = event.target.value;
-            setOwner(id);
-            const matches = trucks.filter(t => t.ownerContactId === id);
-            setTruck(matches.length === 1 ? matches[0].id : "");
+  const text = useLangText();
+  const titles = {
+    dealer: text("Add dealer", "डीलर जोड़ें", "ડીલર ઉમેરો"),
+    truck_owner: text("Add owner", "मालिक जोड़ें", "માલિક ઉમેરો"),
+    truck: text("Add truck", "ट्रक जोड़ें", "ટ્રક ઉમેરો"),
+  };
+  const allTrucks = [...addedTrucks, ...trucks.filter(row => !addedTrucks.some(a => a.id === row.id))];
+  const ownerTrucks = allTrucks.filter(row => !owner || row.ownerContactId === owner);
+  function options(role: ContactRole, rows: Person[]) {
+    const added = people.filter(person => person.roles.includes(role));
+    return [...added, ...rows.filter(row => !added.some(a => a.id === row.id))];
+  }
+  const allOwners = options("truck_owner", owners);
+  const ownerName = allOwners.find(row => row.id === owner)?.name ?? allTrucks.find(row => row.id === truck)?.ownerName;
+
+  useEffect(() => {
+    const node = dialog.current;
+    if (!node || !adding) return;
+    node.showModal();
+    node.querySelector<HTMLInputElement>('input:not([type="hidden"])')?.focus();
+    return () => node.close();
+  }, [adding]);
+
+  function selectOwner(id: string) {
+    setOwner(id);
+    const matches = allTrucks.filter(row => row.ownerContactId === id);
+    setTruck(matches.some(row => row.id === truck) ? truck : matches.length === 1 ? matches[0].id : "");
+  }
+
+  function confirmed(name: string) {
+    setNotice(name + " · " + text("Saved", "सेव हो गया", "સેવ થઈ ગયું"));
+    setAdding(null);
+  }
+
+  async function saveTruck(data: FormData) {
+    setError("");
+    try {
+      const result = await saveTripTruckAction(data);
+      if ("error" in result) return setError(result.error);
+      setAddedTrucks(rows => include(rows, { ...result, ownerName }));
+      setTruck(result.id);
+      confirmed(result.registrationNumber);
+    } catch {
+      setError(text("Could not confirm save. Check Trucks.", "सेव की पुष्टि नहीं हुई। ट्रक देखें।", "સેવ થયાની ખાતરી થઈ નથી. ટ્રક જુઓ."));
+    }
+  }
+
+  function heading(kind: Choice, field: string, title: string) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <label className="text-base font-semibold text-slate-700" htmlFor={field}>{title}</label>
+        {canAdd && (kind !== "truck" || owner) && (
+          <button type="button" aria-haspopup="dialog" className="min-h-11 font-semibold text-blue-700"
+            onClick={() => { setNotice(""); setError(""); setRegistration(""); setAdding(kind); }}>
+            <span aria-hidden="true">+ </span>{titles[kind]}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  function option(person: Person) {
+    return <option key={person.id} value={person.id}>{person.name}{person.phone ? " · " + person.phone : ""}</option>;
+  }
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {notice && <p role="status" className="break-words font-semibold text-green-800 sm:col-span-2">✓ {notice}</p>}
+      {dealers && <div className="min-w-0 sm:col-span-2">
+        {heading("dealer", "dealerContactId", t("dealer"))}
+        <select id="dealerContactId" name="dealerContactId" className={formInputClass} value={dealer}
+          onChange={e => { setDealer(e.target.value); setNotice(""); }}>
+          <option value="" disabled>{t("dealer")}</option>
+          {options("dealer", dealers).map(option)}
+        </select>
+        {!dealer && <FieldError name="dealerContactId" />}
+      </div>}
+      <div className="min-w-0">
+        {heading("truck_owner", "truckOwnerContactId", t("truck_owner"))}
+        <select id="truckOwnerContactId" name="truckOwnerContactId" value={owner}
+          onChange={e => { selectOwner(e.target.value); setNotice(""); }} className={formInputClass}>
+          <option value="">{t("truck_owner")}</option>
+          {owner && !allOwners.some(row => row.id === owner) && <option value={owner}>{ownerName || t("truck_owner")}</option>}
+          {allOwners.map(option)}
+        </select>
+        {!owner && <FieldError name="truckOwnerContactId" />}
+      </div>
+      <div className="min-w-0">
+        {heading("truck", "truckId", t("truck"))}
+        <select id="truckId" name="truckId" value={truck} className={formInputClass} onChange={e => {
+          const next = allTrucks.find(row => row.id === e.target.value);
+          setNotice("");
+          setTruck(e.target.value);
+          if (next) setOwner(next.ownerContactId);
+        }}>
+          <option value="" disabled>{owner && !ownerTrucks.length ? text("No trucks yet", "अभी कोई ट्रक नहीं", "હજુ કોઈ ટ્રક નથી") : t("truck")}</option>
+          {ownerTrucks.map(row => <option key={row.id} value={row.id}>
+            {row.registrationNumber}{row.ownerName ? " · " + row.ownerName : ""}
+          </option>)}
+        </select>
+        {!truck && <FieldError name="truckId" />}
+      </div>
+
+      {/* Keep the contact form outside the shipment form, including React submit events. */}
+      {adding && createPortal(
+        <dialog ref={dialog} aria-label={titles[adding]} onSubmit={event => event.stopPropagation()}
+          onCancel={event => {
+            event.preventDefault();
+            if (!dialog.current?.querySelector("fieldset:disabled")) setAdding(null);
           }}
-          className={formInputClass}
-        >
-          <option value="">
-            {t("truck_owner")}
-          </option>
-          {owner && !owners.some(o => o.id === owner) && (
-            <option value={owner}>{trucks.find(t => t.id === truck)?.ownerName || t("truck_owner")}</option>
+          className="m-auto max-h-[90dvh] w-[min(32rem,94vw)] overflow-y-auto rounded-2xl bg-white p-0 backdrop:bg-slate-900/50">
+          {adding === "truck" ? (
+            <CheckForm action={saveTruck} rules={{ registrationNumber: { required: true } }} className="p-4">
+              <SaveFields close={() => setAdding(null)}>
+                <legend className="mb-2 font-bold">{titles.truck} · {ownerName}</legend>
+                <input type="hidden" name="ownerContactId" value={owner} />
+                <label>{text("Truck number", "ट्रक नंबर", "ટ્રક નંબર")}
+                  <input className={formInputClass} name="registrationNumber" value={registration} onChange={e => setRegistration(e.target.value)} maxLength={24} required />
+                </label>
+                <FieldError name="registrationNumber" />
+                {error && <p role="alert" className="text-red-700">{error}</p>}
+              </SaveFields>
+            </CheckForm>
+          ) : (
+            <AddPersonForm only={adding} onCancel={() => setAdding(null)} onSaved={person => {
+              setPeople(rows => include(rows, person));
+              if (adding === "dealer") setDealer(person.id);
+              else selectOwner(person.id);
+              confirmed(person.name);
+            }} />
           )}
-          {owners.map((owner) => (
-            <option key={owner.id} value={owner.id}>
-              {owner.name} · {owner.phone}
-            </option>
-          ))}
-        </select>
-        <FieldError name="truckOwnerContactId" />
-      </label>
-
-      <label className="block">
-        <span className={label}>{t("truck")}</span>
-        <select name="truckId" value={truck} onChange={event => {
-          const next = trucks.find(t => t.id === event.target.value);
-          setTruck(event.target.value);
-          if (next?.ownerContactId) setOwner(next.ownerContactId);
-        }} className={formInputClass}>
-          <option value="" disabled>
-            {t("truck")}
-          </option>
-          {trucks.filter(t => !owner || !t.ownerContactId || t.ownerContactId === owner).map((truck) => (
-            <option key={truck.id} value={truck.id}>
-              {truck.registrationNumber} · {truck.ownerName ?? ""}
-            </option>
-          ))}
-        </select>
-        <FieldError name="truckId" />
-      </label>
-
-
-  </div>;
+        </dialog>, document.body
+      )}
+    </div>
+  );
 }

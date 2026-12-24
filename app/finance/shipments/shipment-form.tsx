@@ -13,6 +13,7 @@ const label = "mb-1 block text-base font-semibold text-slate-700";
 /** One simple trip form for New shipment and Edit trip. */
 export function ShipmentForm({
   action,
+  canAdd = false,
   dealers,
   owners,
   trucks,
@@ -22,6 +23,7 @@ export function ShipmentForm({
   cancelHref,
 }: {
   action: (formData: FormData) => void | Promise<void>;
+  canAdd?: boolean;
   dealers: ContactWithCounts[];
   owners: ContactWithCounts[];
   trucks: Truck[];
@@ -53,26 +55,9 @@ export function ShipmentForm({
       <p className="font-semibold">{word("trip_required", lang)}</p>
       {shipment ? <input type="hidden" name="shipmentId" value={shipment.id} /> : null}
 
-      <label className="block">
-        <span className={label}>{t("dealer")}</span>
-        <select
-          name="dealerContactId"
-          defaultValue={shipment?.dealerContactId ?? ""}
-          className={formInputClass}
-        >
-          <option value="" disabled>
-            {t("dealer")}
-          </option>
-          {dealers.map((dealer) => (
-            <option key={dealer.id} value={dealer.id}>
-              {dealer.name} · {dealer.phone}
-            </option>
-          ))}
-        </select>
-        <FieldError name="dealerContactId" />
-      </label>
-
-      <TripVehicle lang={lang} initialOwner={shipment?.truckOwnerContactId} initialTruck={shipment?.truckId}
+      <TripVehicle lang={lang} canAdd={canAdd} initialDealer={shipment?.dealerContactId}
+        dealers={dealers.map(({id,name,phone}) => ({id,name,phone}))}
+        initialOwner={shipment?.truckOwnerContactId} initialTruck={shipment?.truckId}
         owners={owners.map(({id,name,phone}) => ({id,name,phone}))}
         trucks={trucks.map(({id,registrationNumber,ownerContactId,ownerName}) => ({id,registrationNumber,ownerContactId,ownerName}))} />
 

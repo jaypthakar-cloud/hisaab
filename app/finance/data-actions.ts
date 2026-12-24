@@ -140,7 +140,7 @@ export async function reversePaymentAction(formData: FormData) {
 }
 
 /** Keep the current screen and any unsaved shipment fields in place. */
-export async function savePersonAction(formData: FormData): Promise<{ name: string } | { error: string }> {
+export async function savePersonAction(formData: FormData): Promise<{ id: string; name: string; phone: string; roles: ContactRole[] } | { error: string }> {
   const lang = getLanguageFromCookie((await cookies()).get("app_language")?.value);
   try {
     const ctx = await requireWritable();
@@ -155,7 +155,7 @@ export async function savePersonAction(formData: FormData): Promise<{ name: stri
       roles: contactRoles(formData),
     });
     // Dynamic finance screens refresh on the client after the write is confirmed.
-    return { name: contact.name };
+    return { id: contact.id, name: contact.name, phone: contact.phone, roles: contact.roles };
   } catch (error) {
     return { error: messageFor(error, lang) };
   }
@@ -173,6 +173,23 @@ async function placeholderOwnerId(ctx: AppContext): Promise<string> {
     roles: ["truck_owner"],
   });
   return created.id;
+}
+
+/** A shipment draft stays on the client until the broker submits it. */
+export async function saveTripTruckAction(formData: FormData): Promise<
+  { id: string; registrationNumber: string; ownerContactId: string } | { error: string }
+> {
+  const lang = getLanguageFromCookie((await cookies()).get("app_language")?.value);
+  try {
+    const ctx = await requireWritable();
+    const truck = await createTruck(ctx, {
+      registrationNumber: z.string().trim().min(1).max(24).parse(str(formData, "registrationNumber")),
+      ownerContactId: str(formData, "ownerContactId"),
+    });
+    return { id: truck.id, registrationNumber: truck.registrationNumber, ownerContactId: truck.ownerContactId };
+  } catch (error) {
+    return { error: messageFor(error, lang) };
+  }
 }
 
 export async function addTruckAction(formData: FormData) {

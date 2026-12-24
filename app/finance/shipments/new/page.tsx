@@ -1,12 +1,8 @@
-import { AddPersonForm } from "@/app/finance/people/add-person";
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { requireContext } from "@/lib/auth/context";
 import { searchContacts } from "@/lib/finance/contacts";
 import { searchTrucks } from "@/lib/finance/trucks";
 import { createTranslator, getLanguageFromCookie } from "@/lib/finance/translations";
-import { L } from "@/components/t";
-import { btnSecondary } from "@/lib/finance/ui-classes";
 import { FlashNotice } from "../../flash-notice";
 import { createShipmentAction } from "../../data-actions";
 import { localizedMetadata } from "@/lib/finance/metadata";
@@ -35,8 +31,6 @@ export default async function NewShipmentPage({
   const dealers = onePerPerson(dealerRows);
   const owners = onePerPerson(ownerRows);
 
-  const notReady = dealers.length === 0 || owners.length === 0 || trucks.length === 0;
-
   return (
     <>
       <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">{t("new_shipment")}</h1>
@@ -44,32 +38,16 @@ export default async function NewShipmentPage({
 
       <FlashNotice error={params?.error} />
 
-      {notReady ? (
-        <div className="mt-6 space-y-3">
-          <p className="font-semibold">
-            <L en="Add what’s missing to start your shipment." hi="भाड़ा शुरू करने के लिए बाकी जानकारी जोड़ें।" gu="ભાડું શરૂ કરવા માટે બાકી માહિતી ઉમેરો." />
-          </p>
-          {ctx.canWrite && (!dealers.length || !owners.length) && (
-            <AddPersonForm only={dealers.length ? "truck_owner" : owners.length ? "dealer" : undefined} />
-          )}
-          {!trucks.length && (
-            <Link className={btnSecondary} href="/finance/trucks">{t("add_new_truck")}</Link>
-          )}
-        </div>
-      ) : (
-        <>
-          {ctx.canWrite && <div className="mt-4"><AddPersonForm /></div>}
-          <ShipmentForm
-            action={createShipmentAction}
-            dealers={dealers}
-            owners={owners}
-            trucks={trucks}
-            lang={lang}
-            submitLabelKey="create_shipment"
-            cancelHref="/finance/shipments"
-          />
-        </>
-      )}
+      <ShipmentForm
+        action={createShipmentAction}
+        canAdd={ctx.canWrite}
+        dealers={dealers}
+        owners={owners}
+        trucks={trucks}
+        lang={lang}
+        submitLabelKey="create_shipment"
+        cancelHref="/finance/shipments"
+      />
     </>
   );
 }
