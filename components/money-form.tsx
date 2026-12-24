@@ -1,11 +1,12 @@
 "use client";
 
-import { useFormStatus } from "react-dom";
+
+import { parseRupeeInput } from "@/lib/finance/amount-input";
 import { money } from "@/lib/finance/amount";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useLangText } from "@/components/t";
-import { CheckForm, FieldError } from "@/components/form-check";
+import { CheckForm, FieldError, useSavePending, type SaveResult } from "@/components/form-check";
 import { todayIso } from "@/lib/format";
 
 export interface MoneyShipmentOption {
@@ -28,7 +29,7 @@ export function MoneyForm({
   scoped?: boolean;
   direction: "money_in" | "money_out";
   shipments: MoneyShipmentOption[];
-  action: (formData: FormData) => void;
+  action: (formData: FormData) => Promise<SaveResult>;
   tone: "in" | "out";
   defaultShipmentId?: string;
 }) {
@@ -36,15 +37,23 @@ export function MoneyForm({
   const [trip, setTrip] = useState(defaultShipmentId ?? "");
   const [amount, setAmount] = useState("");
   const selected = shipments.find(s => s.id === trip);
-  const remaining = selected ? selected.outstandingPaise - Math.round(Number(amount) * 100) : null;
-  const [key] = useState(() => Math.random().toString(36).slice(2));
+  const paise = amount.trim() ? parseRupeeInput(amount) : 0;
+  const remaining = selected && paise !== null ? selected.outstandingPaise - paise : null;
+  const key = useRef<string | null>(null);
+  async function savePayment(data: FormData) {
+    // Create only on a real user submission, so SSR and hydration agree.
+    if (!key.current) key.current = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+    data.set("idempotencyKey", key.current);
+    return action(data);
+  }
 
   const field = "mt-1 min-h-[48px] w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900";
   const label = "flex flex-col gap-1 text-base font-semibold text-slate-800";
 
   return (
     <CheckForm
-      action={action}
+      save={savePayment}
+      recoveryHref={trip ? "/finance/shipments/" + trip : "/finance/money"}
       className="broker-payment flex flex-col gap-3"
       rules={{
         shipmentId: { required: scoped, select: true },
@@ -54,7 +63,6 @@ export function MoneyForm({
     >
       <input type="hidden" name="origin" value={origin} />
       <input type="hidden" name="direction" value={direction} />
-      <input type="hidden" name="idempotencyKey" value={key} />
 
       <label className={label}>
         {text("Shipment", "भाड़ा", "ભાડું")}
@@ -77,9 +85,7 @@ export function MoneyForm({
         {text("Amount (₹)", "राशि (₹)", "રકમ (₹)")}
         <input
           name="amount"
-          type="number"
-          min="0.01" required
-          step="0.01"
+          type="text" required
           inputMode="decimal"
           value={amount} onChange={e => setAmount(e.target.value)}
           className={field}
@@ -103,6 +109,8 @@ export function MoneyForm({
           </p>
         </div>
       )}
+      <details className="rounded-xl border border-slate-200 p-3">
+      <summary className="cursor-pointer py-1 font-semibold text-blue-700">{text("Date and notes (optional)", "तारीख और नोट (वैकल्पिक)", "તારીખ અને નોંધ (વૈકલ્પિક)")}</summary>
       <label className={label}>
         {text("Payment date", "भुगतान तारीख", "ચુકવણી તારીખ")}
         <input name="paymentDate" type="date" defaultValue={todayIso()} className={field} />
@@ -114,13 +122,14 @@ export function MoneyForm({
         <input name="notes" maxLength={1000} className={field} />
       </label>
 
+      </details>
       <SavePayment direction={direction} tone={tone} blocked={remaining !== null && remaining < 0} />
     </CheckForm>
   );
 }
 
 function SavePayment({direction,tone,blocked}: {direction:string; tone:string; blocked:boolean}) {
-  const {pending} = useFormStatus();
+  const pending = useSavePending();
   const text = useLangText();
   return (
     <button

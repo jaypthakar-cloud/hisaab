@@ -22,6 +22,7 @@ import { recordPayment, reverseTransaction } from "@/lib/finance/payments";
 import { createExpense, deleteExpense, updateExpense, type ExpenseCategory } from "@/lib/finance/expenses";
 import { createTranslator, getLanguageFromCookie } from "@/lib/finance/translations";
 import { formatMoney } from "@/lib/finance/ui";
+import { parseRupeeInput } from "@/lib/finance/amount-input";
 import { todayIso } from "@/lib/format";
 import type { ContactRole } from "@/lib/finance/types";
 import { messageFor, numField, optionalStr, redirectWith, str } from "@/lib/action-utils";
@@ -46,6 +47,26 @@ async function run(
   redirect(redirectWith(destination, { ok: okKey }));
 }
 
+/** Return a localized error without navigating away from an unsaved form. */
+async function runInteractive(
+  path: string,
+  okKey: string,
+  work: (ctx: AppContext) => Promise<void | string>,
+  formatError?: (error: unknown) => string,
+): Promise<{ error: string } | { href: string }> {
+  const lang = getLanguageFromCookie((await cookies()).get("app_language")?.value);
+  let destination: string;
+  try {
+    destination = (await work(await requireWritable())) || path;
+  } catch (error) {
+    return { error: formatError ? formatError(error) : messageFor(error, lang) };
+  }
+  revalidatePath("/finance", "layout");
+  const next = destination.includes("?") ? destination + "&ok=" + encodeURIComponent(okKey) : redirectWith(destination, { ok: okKey });
+  // Unique successful-save marker lets same-page forms reset only after a confirmed write.
+  return { href: next + "&saved=" + randomUUID() };
+}
+
 /**
  * Rupees typed in a form, returned as whole paise.
  * `emptyIsZero` lets an empty box save as zero: nothing on these forms is
@@ -62,11 +83,9 @@ function rupeesToPaise(
     if (emptyIsZero) return 0;
     throw new UserFacingError(label);
   }
-  const value = Number(raw);
-  if (!Number.isFinite(value) || value < 0) {
-    throw new UserFacingError(label);
-  }
-  return Math.round(value * 100);
+  const value = parseRupeeInput(raw);
+  if (value === null) throw new UserFacingError(label);
+  return value;
 }
 
 /** An empty name still saves, so the row can be read and edited later. */
@@ -193,7 +212,7 @@ export async function saveTripTruckAction(formData: FormData): Promise<
 }
 
 export async function addTruckAction(formData: FormData) {
-  await run("/finance/trucks", "truck added", async (ctx) => {
+  return runInteractive("/finance/trucks", "truck added", async (ctx) => {
     let ownerContactId = str(formData, "ownerContactId");
     if (!ownerContactId) ownerContactId = await placeholderOwnerId(ctx);
     await createTruck(ctx, {
@@ -235,7 +254,7 @@ function shipmentFields(formData: FormData) {
 }
 
 export async function createShipmentAction(formData: FormData) {
-  await run("/finance/shipments/new", "shipment created", async (ctx) => {
+  return runInteractive("/finance/shipments/new", "shipment created", async (ctx) => {
     const fields = shipmentFields(formData);
 
     // A truck belongs to one owner. A shipment cannot carry a truck from another owner.
@@ -254,12 +273,12 @@ export async function updateShipmentAction(formData: FormData) {
   if (!idCheck.success) {
     const cookieStore = await cookies();
     const { t } = createTranslator(getLanguageFromCookie(cookieStore.get("app_language")?.value));
-    redirect(redirectWith("/finance/shipments", { error: t("trip_missing") }));
+    return { error: t("trip_missing") };
   }
   const shipmentId = idCheck.data;
   const path = `/finance/shipments/${shipmentId}`;
 
-  await run(path, "shipment updated", async (ctx) => {
+  return runInteractive(path, "shipment updated", async (ctx) => {
     const fields = shipmentFields(formData);
     const truck = await getTruck(ctx, fields.truckId);
     if (truck.ownerContactId !== fields.truckOwnerContactId) {
@@ -281,13 +300,12 @@ export async function recordPaymentAction(formData: FormData) {
   const lang = getLanguageFromCookie(cookieStore.get("app_language")?.value);
   const { t } = createTranslator(lang);
 
-  await run(
+  return runInteractive(
     "/finance/money",
     "payment recorded",
     async (ctx) => {
       const direction = str(formData, "direction") === "money_out" ? "money_out" : "money_in";
       const shipmentId = str(formData, "shipmentId") || null;
-      if (!/^(?:\d+|\d*\.\d{1,2})$/.test(str(formData, "amount"))) throw new UserFacingError("error_amount");
       const amountPaise = rupeesToPaise(formData, "amount", "error_amount");
       if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) throw new UserFacingError("error_amount");
 
@@ -329,6 +347,7 @@ export async function recordPaymentAction(formData: FormData) {
       }
       if (partyId && str(formData, "origin") === "person") return `/finance/people/${partyId}`;
       if (str(formData, "origin") === "home") return "/finance";
+      return direction === "money_out" ? "/finance/money?tab=payables" : "/finance/money";
     },
     (error) => paymentErrorText(error, t, lang),
   );
@@ -349,7 +368,7 @@ function expenseDate(formData: FormData): string {
 /** Adds a new expense, or saves an existing one when the form carries an id. */
 export async function saveExpenseAction(formData: FormData) {
   const id = optionalStr(formData, "id");
-  await run("/finance/expenses", id ? "expense updated" : "expense added", async (ctx) => {
+  return runInteractive("/finance/expenses", id ? "expense updated" : "expense added", async (ctx) => {
     const input = {
       category: expenseCategory(formData),
       amountPaise: rupeesToPaise(formData, "amount", "error_amount", true),

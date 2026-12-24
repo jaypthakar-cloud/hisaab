@@ -4,8 +4,9 @@ import Link from "next/link";
 import { createTranslator, type Language } from "@/lib/finance/translations";
 import { word } from "@/lib/finance/words";
 import { formInputClass } from "@/components/ui";
-import { CheckForm, FieldError } from "@/components/form-check";
+import { CheckForm, FieldError, type SaveResult } from "@/components/form-check";
 import type { ContactWithCounts } from "@/lib/finance/contacts";
+import { ShipmentSaveButton } from "@/components/shipment-save-button";
 import type { ShipmentDetail, Truck } from "@/lib/finance/types";
 
 const label = "mb-1 block text-base font-semibold text-slate-700";
@@ -22,7 +23,7 @@ export function ShipmentForm({
   submitLabelKey,
   cancelHref,
 }: {
-  action: (formData: FormData) => void | Promise<void>;
+  action: (formData: FormData) => Promise<SaveResult>;
   canAdd?: boolean;
   dealers: ContactWithCounts[];
   owners: ContactWithCounts[];
@@ -38,14 +39,16 @@ export function ShipmentForm({
 
   return (
     <CheckForm
-      action={action}
-      className="mt-6 space-y-4 rounded-2xl border-2 border-slate-200 bg-white p-5"
+      save={action}
+      recoveryHref={shipment ? "/finance/shipments/" + shipment.id : "/finance/shipments"}
+      className="mt-4 space-y-4 rounded-2xl border border-slate-200 bg-white p-3 sm:p-5"
       rules={{
         dealerContactId: { required: true, select: true },
         truckOwnerContactId: { required: true, select: true },
         truckId: { required: true, select: true },
-        dealerFreight: { amount: true },
-        truckOwnerFreight: { amount: true },
+        dealerFreight: { amount: true, allowZero: true },
+        diesel: { amount: true, allowZero: true },
+        truckOwnerFreight: { amount: true, allowZero: true },
         referenceNumber: { maxLen: 40 },
         goodsDescription: { maxLen: 200 },
         loadingLocation: { maxLen: 120 },
@@ -56,20 +59,19 @@ export function ShipmentForm({
       {shipment ? <input type="hidden" name="shipmentId" value={shipment.id} /> : null}
 
       <TripVehicle lang={lang} canAdd={canAdd} initialDealer={shipment?.dealerContactId}
-        dealers={dealers.map(({id,name,phone}) => ({id,name,phone}))}
+        dealers={dealers.map(({id,name,phone,companyName}) => ({id,name,phone,companyName}))}
         initialOwner={shipment?.truckOwnerContactId} initialTruck={shipment?.truckId}
-        owners={owners.map(({id,name,phone}) => ({id,name,phone}))}
+        owners={owners.map(({id,name,phone,companyName}) => ({id,name,phone,companyName}))}
         trucks={trucks.map(({id,registrationNumber,ownerContactId,ownerName}) => ({id,registrationNumber,ownerContactId,ownerName}))} />
 
       <p className="border-t pt-4 font-semibold">{word("trip_optional", lang)}</p>
       <div className="grid gap-4 sm:grid-cols-2">
       <label className="block">
-        <span className={label}>{t("Dealer freight (₹)")}</span>
+        <span className={label}><L en="Dealer will pay you (₹)" hi="डीलर आपको देगा (₹)" gu="ડીલર તમને આપશે (₹)" /></span>
         <input
           name="dealerFreight"
-          type="number"
-          min="0"
-          step="0.01"
+          type="text"
+          inputMode="decimal"
           defaultValue={rupees(shipment?.dealerFreightPaise || null)}
           className={formInputClass}
         />
@@ -77,12 +79,11 @@ export function ShipmentForm({
       </label>
 
       <label className="block">
-        <span className={label}>{t("Truck owner freight (₹)")}</span>
+        <span className={label}><L en="You will pay the truck owner (₹)" hi="आप ट्रक मालिक को देंगे (₹)" gu="તમે ટ્રક માલિકને આપશો (₹)" /></span>
         <input
           name="truckOwnerFreight"
-          type="number"
-          min="0"
-          step="0.01"
+          type="text"
+          inputMode="decimal"
           defaultValue={rupees(shipment?.truckOwnerFreightPaise || null)}
           className={formInputClass}
         />
@@ -90,7 +91,7 @@ export function ShipmentForm({
       </label>
 
       </div>
-      <details open={Boolean(shipment)} className="space-y-4 border-y py-3">
+      <details className="space-y-4 border-y py-3">
         <summary className="cursor-pointer py-2 font-semibold text-blue-700">
           <L en="Route, goods, diesel and other details" hi="रास्ता, माल, डीज़ल और बाकी जानकारी" gu="રૂટ, માલ, ડીઝલ અને બીજી વિગતો" />
         </summary>
@@ -98,9 +99,7 @@ export function ShipmentForm({
         <span className={label}>{t("Diesel for this trip")} (₹)</span>
         <input
           name="diesel"
-          type="number"
-          min="0"
-          step="0.01"
+          type="text"
           inputMode="decimal"
           defaultValue={rupees(shipment?.dieselPaise)}
           className={formInputClass}
@@ -179,12 +178,7 @@ export function ShipmentForm({
       </label>
 
       </details>
-      <button
-        type="submit"
-        className="min-h-14 w-full rounded-xl bg-blue-700 px-5 text-lg font-semibold text-white shadow-sm hover:bg-blue-800"
-      >
-        {t(submitLabelKey)}
-      </button>
+      <ShipmentSaveButton label={shipment ? t(submitLabelKey) : t("save_trip")} />
 
       <div>
         <Link
@@ -198,17 +192,9 @@ export function ShipmentForm({
   );
 }
 
-/** One row per person: two contact records with the same phone show once. */
+/** Keep every distinct ledger/contact ID selectable. New duplicate phone numbers
+ * are resolved by the contact service; silently dropping a legacy contact here
+ * can hide its linked trucks or select the wrong ledger. */
 export function onePerPerson(contacts: ContactWithCounts[]): ContactWithCounts[] {
-  const seen = new Map<string, ContactWithCounts>();
-  for (const contact of contacts) {
-    const key =
-      (contact.phoneNormalized || contact.phone || contact.name).replace(/\D/g, "") ||
-      contact.name;
-    const current = seen.get(key);
-    if (!current || (contact.shipmentCount ?? 0) > (current.shipmentCount ?? 0)) {
-      seen.set(key, contact);
-    }
-  }
-  return [...seen.values()];
+  return [...new Map(contacts.map(contact => [contact.id, contact])).values()];
 }

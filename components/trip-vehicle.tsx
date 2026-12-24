@@ -10,7 +10,7 @@ import { saveTripTruckAction } from "@/app/finance/data-actions";
 import { createTranslator, type Language } from "@/lib/finance/translations";
 import type { ContactRole, Truck } from "@/lib/finance/types";
 
-type Person = { id: string; name: string; phone: string | null };
+type Person = { id: string; name: string; phone: string | null; companyName?: string | null };
 type Vehicle = Pick<Truck, "id" | "ownerContactId" | "registrationNumber" | "ownerName">;
 type Choice = ContactRole | "truck";
 
@@ -33,6 +33,13 @@ export function TripVehicle({ dealers, owners, trucks, lang, initialDealer, init
   const [truck, setTruck] = useState(initialTruck ?? "");
   const [people, setPeople] = useState<(Person & { roles: ContactRole[] })[]>([]);
   const [addedTrucks, setAddedTrucks] = useState<Vehicle[]>([]);
+  const [dealerQuery, setDealerQuery] = useState("");
+  const [ownerQuery, setOwnerQuery] = useState("");
+  const [dealerMatches, setDealerMatches] = useState<Person[]>([]);
+  const [ownerMatches, setOwnerMatches] = useState<Person[]>([]);
+  const [foundPeople, setFoundPeople] = useState<(Person & { roles: ContactRole[] })[]>([]);
+  const [linkedTrucks, setLinkedTrucks] = useState<Vehicle[]>([]);
+  const [lookupError, setLookupError] = useState(false);
   const [adding, setAdding] = useState<Choice | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -45,14 +52,81 @@ export function TripVehicle({ dealers, owners, trucks, lang, initialDealer, init
     truck_owner: text("Add owner", "मालिक जोड़ें", "માલિક ઉમેરો"),
     truck: text("Add truck", "ट्रक जोड़ें", "ટ્રક ઉમેરો"),
   };
-  const allTrucks = [...addedTrucks, ...trucks.filter(row => !addedTrucks.some(a => a.id === row.id))];
+  const allTrucks = [...new Map([...trucks, ...linkedTrucks, ...addedTrucks].map(row => [row.id, row])).values()];
   const ownerTrucks = allTrucks.filter(row => !owner || row.ownerContactId === owner);
   function options(role: ContactRole, rows: Person[]) {
-    const added = people.filter(person => person.roles.includes(role));
+    const added = [...new Map([...foundPeople, ...people].filter(person => person.roles.includes(role)).map(person => [person.id, person])).values()];
     return [...added, ...rows.filter(row => !added.some(a => a.id === row.id))];
   }
   const allOwners = options("truck_owner", owners);
   const ownerName = allOwners.find(row => row.id === owner)?.name ?? allTrucks.find(row => row.id === truck)?.ownerName;
+
+  // Native dropdowns remain simple for small businesses. Search the entire
+  // broker directory (not just the first page) when a name or number is typed.
+  useEffect(() => {
+    const query = dealerQuery.trim();
+    if (!query) { setDealerMatches([]); return; }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/finance/contacts?role=dealer&limit=50&q=" + encodeURIComponent(query), { signal: controller.signal });
+        if (!res.ok) throw new Error();
+        const data = await res.json() as { items: Person[] };
+        if (!controller.signal.aborted) { setDealerMatches(data.items); setLookupError(false); }
+      } catch { if (!controller.signal.aborted) setLookupError(true); }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [dealerQuery]);
+  useEffect(() => {
+    const query = ownerQuery.trim();
+    if (!query) { setOwnerMatches([]); return; }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/finance/contacts?role=truck_owner&limit=50&q=" + encodeURIComponent(query), { signal: controller.signal });
+        if (!res.ok) throw new Error();
+        const data = await res.json() as { items: Person[] };
+        if (!controller.signal.aborted) { setOwnerMatches(data.items); setLookupError(false); }
+      } catch { if (!controller.signal.aborted) setLookupError(true); }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [ownerQuery]);
+  useEffect(() => {
+    if (!owner) return;
+    const controller = new AbortController();
+    fetch("/api/finance/trucks?limit=200&ownerContactId=" + encodeURIComponent(owner), { signal: controller.signal })
+      .then(async res => { if (!res.ok) throw new Error(); return await res.json() as Vehicle[]; })
+      .then(rows => { if (!controller.signal.aborted) setLinkedTrucks(old => [...new Map([...old, ...rows].map(row => [row.id, row])).values()]); })
+      .catch(() => { if (!controller.signal.aborted) setLookupError(true); });
+    return () => controller.abort();
+  }, [owner]);
+
+  function remember(person: Person, role: ContactRole) {
+    setFoundPeople(rows => {
+      const prior = rows.find(row => row.id === person.id);
+      return include(rows, { ...person, roles: Array.from(new Set([...(prior?.roles ?? []), role])) });
+    });
+  }
+  function searchPicker(kind: ContactRole, query: string, change: (q: string) => void, matches: Person[]) {
+    const placeholder = text("Search name, company or phone", "नाम, कंपनी या फोन खोजें", "નામ, કંપની કે ફોન શોધો");
+    const choose = (person: Person) => {
+      remember(person, kind);
+      if (kind === "dealer") setDealer(person.id); else selectOwner(person.id);
+      setNotice("");
+      change("");
+    };
+    return <div className="mb-2">
+      <input aria-label={kind === "dealer" ? text("Find dealer", "डीलर खोजें", "ડીલર શોધો") : text("Find owner", "मालिक खोजें", "માલિક શોધો")}
+        type="search" value={query} onChange={e => { if (kind === "dealer") setDealerMatches([]); else setOwnerMatches([]); change(e.target.value); }} placeholder={placeholder}
+        className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base" />
+      {query.trim() && <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 bg-white">
+        {matches.map(person => <button key={person.id} type="button" onClick={() => choose(person)} className="block min-h-11 w-full border-b border-slate-100 px-3 py-2 text-left">
+          {person.name}{person.companyName ? " · " + person.companyName : ""}{person.phone ? " · " + person.phone : ""}
+        </button>)}
+        {matches.length === 0 && <p className="p-2 text-sm text-slate-600">{text("Search results will appear here.", "खोज के परिणाम यहाँ दिखेंगे।", "શોધનાં પરિણામો અહીં દેખાશે.")}</p>}
+      </div>}
+    </div>;
+  }
 
   useEffect(() => {
     const node = dialog.current;
@@ -101,14 +175,16 @@ export function TripVehicle({ dealers, owners, trucks, lang, initialDealer, init
   }
 
   function option(person: Person) {
-    return <option key={person.id} value={person.id}>{person.name}{person.phone ? " · " + person.phone : ""}</option>;
+    return <option key={person.id} value={person.id}>{person.name}{person.companyName && person.companyName !== person.name ? " · " + person.companyName : ""}{person.phone ? " · " + person.phone : ""}</option>;
   }
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
+      {lookupError && <p role="status" className="text-sm text-amber-800 sm:col-span-2">{text("Search unavailable. Try again or choose an existing entry.", "खोज उपलब्ध नहीं है। फिर कोशिश करें या सूची से चुनें।", "શોધ ઉપલબ્ધ નથી. ફરી પ્રયાસ કરો અથવા યાદીમાંથી પસંદ કરો.")}</p>}
       {notice && <p role="status" className="break-words font-semibold text-green-800 sm:col-span-2">✓ {notice}</p>}
       {dealers && <div className="min-w-0 sm:col-span-2">
         {heading("dealer", "dealerContactId", t("dealer"))}
+        {dealers.length >= 8 && searchPicker("dealer", dealerQuery, setDealerQuery, dealerMatches)}
         <select id="dealerContactId" name="dealerContactId" className={formInputClass} value={dealer}
           onChange={e => { setDealer(e.target.value); setNotice(""); }}>
           <option value="" disabled>{t("dealer")}</option>
@@ -118,6 +194,7 @@ export function TripVehicle({ dealers, owners, trucks, lang, initialDealer, init
       </div>}
       <div className="min-w-0">
         {heading("truck_owner", "truckOwnerContactId", t("truck_owner"))}
+        {allOwners.length >= 8 && searchPicker("truck_owner", ownerQuery, setOwnerQuery, ownerMatches)}
         <select id="truckOwnerContactId" name="truckOwnerContactId" value={owner}
           onChange={e => { selectOwner(e.target.value); setNotice(""); }} className={formInputClass}>
           <option value="">{t("truck_owner")}</option>

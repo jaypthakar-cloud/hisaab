@@ -47,7 +47,7 @@ function day(value: string, lang: "en" | "hi" | "gu"): string {
 export default async function ExpensesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; month?: string }>;
+  searchParams: Promise<{ category?: string; month?: string; ok?: string; error?: string }>;
 }) {
   const ctx = await requireContext();
   const cookieStore = await cookies();
@@ -68,7 +68,7 @@ export default async function ExpensesPage({
 
   return (
     <div className="flex flex-col gap-5">
-      <FlashNotice />
+      <FlashNotice ok={params.ok} error={params.error} />
       <PageHeader
         titleKey="expenses_title"
         subKey="expenses_sub"

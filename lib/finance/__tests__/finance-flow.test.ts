@@ -273,6 +273,15 @@ describe("scenario 6: one owner with several trucks", () => {
 });
 
 describe("scenario 7: one contact with both roles", () => {
+  it("never merges different people sharing one phone into a financial ledger", async () => {
+    const first = await createContact(ctxA, { name: "Shared Phone Dealer", phone: "9876500151", companyName: "First Business", roles: ["dealer"] });
+    const other = await createContact(ctxA, { name: "Shared Phone Owner", phone: "9876500151", companyName: "Second Business", roles: ["truck_owner"] });
+    expect(other.id).not.toBe(first.id);
+    const reuse = await createContact(ctxA, { name: " shared phone dealer ", phone: "+91 9876500151", companyName: "First Business", roles: ["truck_owner"] });
+    expect(reuse.id).toBe(first.id);
+    expect([...reuse.roles].sort()).toEqual(["dealer", "truck_owner"]);
+    expect((await searchContacts(ctxA, { q: "9876500151" })).map(c => c.id).sort()).toEqual([first.id, other.id].sort());
+  });
   it("keeps one contact row and adds the second role", async () => {
     const contact = await createContact(ctxA, { name: "Both Roles", phone: "9876500051", roles: ["dealer"] });
     const truck = await createTruck(ctxA, { registrationNumber: "GJ 07 EF 2001", ownerContactId: contact.id });
@@ -465,12 +474,18 @@ describe("financial integrity", () => {
 });
 
 describe("csv import", () => {
+  it("does not treat two contacts with missing phone numbers as the same person", async () => {
+    const csv = "name,phone,roles\nUnknown Phone Dealer,,dealer\nUnknown Phone Owner,,truck_owner";
+    const preview = await importContactsCsv(ctxA, csv, { dryRun: true });
+    expect(preview.created).toBe(2);
+    expect(preview.duplicates).toBe(0);
+  });
   it("validates rows and detects duplicates before writing", async () => {
     const csv = [
       "name,phone,company,address,roles",
       "CSV Dealer,9876500071,CSV Traders,Rajkot,dealer",
       "CSV Owner,9876500072,,,truck_owner",
-      "Broken Row,,,,",
+      "Broken Row,123,,,dealer",
       "CSV Dealer Again,9876500071,,,dealer",
     ].join("\n");
 

@@ -47,6 +47,7 @@ export default async function MoneyPage({
   searchParams: Promise<{
     tab?: string;
     ok?: string;
+    saved?: string;
     error?: string;
     contactId?: string;
     direction?: string;
@@ -90,12 +91,12 @@ export default async function MoneyPage({
   const choices = (rows: OutstandingRow[]) => rows.filter(matches).map(option);
   const matching = choices(prefillDirection === "money_in" ? receivables : payables);
   const unavailable = scoped && !matching.length;
-  const toReceive = scoped && !unavailable && prefillDirection === "money_in" ? matching : receivables.map(option);
-  const toPay = scoped && !unavailable && prefillDirection === "money_out" ? matching : payables.map(option);
+  const toReceive = scoped ? choices(receivables) : receivables.map(option);
+  const toPay = scoped ? choices(payables) : payables.map(option);
   const defaultInId = scoped && !unavailable && prefillDirection === "money_in" && matching.length === 1 ? matching[0].id : undefined;
   const defaultOutId = scoped && !unavailable && prefillDirection === "money_out" && matching.length === 1 ? matching[0].id : undefined;
   const origin = params.origin === "home" ? "home" : params.origin === "person" && prefillContactId ? "person" :
-    params.origin === "trip" && params.trip && !unavailable ? "trip" : "money";
+    params.origin === "trip" && params.trip ? "trip" : "money";
   const returnTo = origin === "home" ? "/finance" : origin === "person" ? `/finance/people/${prefillContactId}` :
     origin === "trip" ? `/finance/shipments/${params.trip}` : undefined;
   const actionHref = (id: string) =>
@@ -113,7 +114,7 @@ export default async function MoneyPage({
         titleKey="money_title"
         subKey="money_sub"
         actions={ctx.canWrite &&
-          <MoneyActions origin={origin} returnTo={returnTo} scoped={scoped && !unavailable} key={`${prefillContactId}-${params.trip}-${prefillDirection}-${defaultInId}-${defaultOutId}-${params.ok}-${params.error}`}
+          <MoneyActions origin={origin} returnTo={returnTo} scoped={scoped} key={`${prefillContactId}-${params.trip}-${prefillDirection}-${defaultInId}-${defaultOutId}-${params.ok}-${params.error}-${params.saved}`}
             toReceive={toReceive}
             toPay={toPay}
             initialOpen={unavailable ? null :

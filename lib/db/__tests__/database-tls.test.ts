@@ -46,8 +46,8 @@ describe("database TLS configuration", () => {
     expect(inline.ca).toContain("BEGIN CERTIFICATE");
   });
 
-  it("refuses to start in production without a CA", () => {
-    expect(() => databaseSslConfig({ ...base, NODE_ENV: "production" })).toThrow(InsecureDatabaseTlsError);
+  it("verifies production certificates using the platform trust store when no custom CA is supplied", () => {
+    expect(databaseSslConfig({ ...base, NODE_ENV: "production" })).toEqual({ rejectUnauthorized: true });
   });
 
   it("refuses to start in production with TLS disabled", () => {

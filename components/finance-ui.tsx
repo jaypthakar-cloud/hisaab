@@ -278,6 +278,9 @@ export function Sheet({
 }) {
   const w = useW();
   const panel = useRef<HTMLDialogElement>(null);
+  const close = () => {
+    if (!panel.current?.querySelector('fieldset[aria-busy="true"]')) onClose();
+  };
   useEffect(() => {
     const dialog = panel.current;
     if (!dialog) return;
@@ -287,18 +290,18 @@ export function Sheet({
 
   return (
     <dialog ref={panel} aria-label={w(titleKey)} className="broker-panel"
-      onCancel={event => { event.preventDefault(); onClose(); }}
+      onCancel={event => { event.preventDefault(); close(); }}
       onClick={event => {
         if (event.target !== event.currentTarget) return;
         const bounds = event.currentTarget.getBoundingClientRect();
         if (event.clientY < bounds.top || event.clientY > bounds.bottom ||
-            event.clientX < bounds.left || event.clientX > bounds.right) onClose();
+            event.clientX < bounds.left || event.clientX > bounds.right) close();
       }}>
       <div className="broker-panel-title flex items-center justify-between gap-2">
           <h2 className="text-xl font-bold text-[#0F172A]">{w(titleKey)}</h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label={w("close")}
             className="inline-flex h-12 w-12 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9]"
           >

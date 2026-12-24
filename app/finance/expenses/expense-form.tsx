@@ -3,6 +3,7 @@ import { W } from "@/components/finance-ui";
 import { L } from "@/components/t";
 import { EXPENSE_CATEGORIES, type Expense, type ExpenseCategory } from "@/lib/finance/expenses";
 import { saveExpenseAction, deleteExpenseAction } from "@/app/finance/data-actions";
+import { ShipmentSaveButton } from "@/components/shipment-save-button";
 import { CheckForm, FieldError } from "@/components/form-check";
 import { todayIso } from "@/lib/format";
 
@@ -27,10 +28,11 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
   return (
     <div className="flex flex-col gap-4">
       <CheckForm
-        action={saveExpenseAction}
+        save={saveExpenseAction}
+        recoveryHref="/finance/expenses"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2"
         rules={{
-          amount: { amount: true },
+          amount: { amount: true, allowZero: true },
           spentOn: { date: true },
           paidTo: { maxLen: 120 },
           notes: { maxLen: 500 },
@@ -115,12 +117,7 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <button
-            type="submit"
-            className="min-h-[44px] rounded-lg bg-[#1D4ED8] px-5 text-base font-semibold text-white"
-          >
-            <L en="Save expense" hi="खर्च सहेजें" gu="ખર્ચ સાચવો" />
-          </button>
+          <ShipmentSaveButton label={<L en="Save expense" hi="खर्च सहेजें" gu="ખર્ચ સાચવો" />} />
           <Link
             href="/finance/expenses"
             className="min-h-[44px] rounded-lg border border-[#CBD5E1] bg-white px-5 py-3 text-base font-semibold text-[#0F172A]"

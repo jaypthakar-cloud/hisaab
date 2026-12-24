@@ -43,34 +43,43 @@ export async function createContact(ctx: AppContext, input: ContactInput): Promi
   return withUserContext(ctx.userId, async (sql) => {
     await ensureBrokerRow(sql, ctx);
 
-    // The same phone number is the same person. Reuse that row and add the new
-    // role instead of making a second contact with the same name and number.
-    // A blank number cannot identify a person. For a match, merge the roles
-    // and optional details in one statement, retaining the existing role order.
+    // A business or family can share one phone number. Reuse a single exact
+    // name + normalized phone match only; never silently attach a different
+    // person's freight to the old ledger. Company names must agree when both
+    // are available. Lock the number across concurrent submissions.
     if (parsed.phone.trim()) {
-      const reused = await sql.query(
-        `update contacts c set
-           roles = c.roles || array(
-             select distinct r from unnest($3::contact_role[]) as incoming(r)
-             where not (r = any(c.roles))
-           ),
-           company_name = coalesce(c.company_name, $4),
-           address = coalesce(c.address, $5)
-         where c.broker_id = $1 and c.id = (
-           select id from contacts where broker_id = $1
-             and app.normalize_phone(phone) = app.normalize_phone($2)
-           limit 1
-         )
-         returning c.*`,
-        [ctx.orgId, parsed.phone, toPgArray(parsed.roles), parsed.companyName ?? null, parsed.address ?? null],
+      await sql.query("select pg_advisory_xact_lock(hashtext($1 || ':' || coalesce(app.normalize_phone($2), ''))::bigint)", [ctx.orgId, parsed.phone]);
+      const matches = await sql.query<{id:string}>(
+        `select id from contacts where broker_id = $1
+         and phone_normalized = app.normalize_phone($2)
+         and lower(btrim(name)) = lower(btrim($3))
+         and (coalesce(company_name, '') = '' or coalesce($4::text, '') = '' or lower(btrim(company_name)) = lower(btrim($4)))
+         limit 2`,
+        [ctx.orgId, parsed.phone, parsed.name, parsed.companyName ?? null],
       );
-      if (reused.rows.length > 0) {
-        const contact = mapContact(reused.rows[0]);
-        await audit(sql, ctx, "contact.reused", "contact", contact.id, {
-          name: contact.name,
-          roles: contact.roles,
-        });
-        return contact;
+      if (matches.rows.length > 1) throw new UserFacingError("contact_duplicate_choose_existing");
+      const matchedId = matches.rows[0]?.id;
+      if (matchedId) {
+        const reused = await sql.query(
+          `update contacts c set
+             roles = c.roles || array(
+               select distinct r from unnest($3::contact_role[]) as incoming(r)
+               where not (r = any(c.roles))
+             ),
+             company_name = coalesce(c.company_name, $4),
+             address = coalesce(c.address, $5)
+           where c.broker_id = $1 and c.id = $2
+           returning c.*`,
+          [ctx.orgId, matchedId, toPgArray(parsed.roles), parsed.companyName ?? null, parsed.address ?? null],
+        );
+        if (reused.rows.length > 0) {
+          const contact = mapContact(reused.rows[0]);
+          await audit(sql, ctx, "contact.reused", "contact", contact.id, {
+            name: contact.name,
+            roles: contact.roles,
+          });
+          return contact;
+        }
       }
     }
 

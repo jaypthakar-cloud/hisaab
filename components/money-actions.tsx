@@ -40,11 +40,11 @@ export function MoneyActions({
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => setOpen("out")} className={btnSecondary}>
+        <button type="button" disabled={scoped && toPay.length === 0} onClick={() => setOpen("out")} className={btnSecondary + " disabled:opacity-50"}>
           <Icon name="arrowUp" size={18} />
           <W k="record_payment" />
         </button>
-        <button type="button" onClick={() => setOpen("in")} className={btnPrimary}>
+        <button type="button" disabled={scoped && toReceive.length === 0} onClick={() => setOpen("in")} className={btnPrimary + " disabled:opacity-50"}>
           <Icon name="arrowDown" size={18} />
           <W k="record_receipt" />
         </button>
