@@ -465,12 +465,18 @@ describe("financial integrity", () => {
 });
 
 describe("csv import", () => {
+  it("does not treat two contacts with missing phone numbers as the same person", async () => {
+    const csv = "name,phone,roles\nUnknown Phone Dealer,,dealer\nUnknown Phone Owner,,truck_owner";
+    const preview = await importContactsCsv(ctxA, csv, { dryRun: true });
+    expect(preview.created).toBe(2);
+    expect(preview.duplicates).toBe(0);
+  });
   it("validates rows and detects duplicates before writing", async () => {
     const csv = [
       "name,phone,company,address,roles",
       "CSV Dealer,9876500071,CSV Traders,Rajkot,dealer",
       "CSV Owner,9876500072,,,truck_owner",
-      "Broken Row,,,,",
+      "Broken Row,123,,,dealer",
       "CSV Dealer Again,9876500071,,,dealer",
     ].join("\n");
 

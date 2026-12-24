@@ -1,11 +1,11 @@
 "use client";
 
-import { useFormStatus } from "react-dom";
+
 import { money } from "@/lib/finance/amount";
 import { useState } from "react";
 
 import { useLangText } from "@/components/t";
-import { CheckForm, FieldError } from "@/components/form-check";
+import { CheckForm, FieldError, useSavePending, type SaveResult } from "@/components/form-check";
 import { todayIso } from "@/lib/format";
 
 export interface MoneyShipmentOption {
@@ -28,7 +28,7 @@ export function MoneyForm({
   scoped?: boolean;
   direction: "money_in" | "money_out";
   shipments: MoneyShipmentOption[];
-  action: (formData: FormData) => void;
+  action: (formData: FormData) => Promise<SaveResult>;
   tone: "in" | "out";
   defaultShipmentId?: string;
 }) {
@@ -44,7 +44,7 @@ export function MoneyForm({
 
   return (
     <CheckForm
-      action={action}
+      save={action}
       className="broker-payment flex flex-col gap-3"
       rules={{
         shipmentId: { required: scoped, select: true },
@@ -103,6 +103,8 @@ export function MoneyForm({
           </p>
         </div>
       )}
+      <details className="rounded-xl border border-slate-200 p-3">
+      <summary className="cursor-pointer py-1 font-semibold text-blue-700">{text("Date and notes (optional)", "तारीख और नोट (वैकल्पिक)", "તારીખ અને નોંધ (વૈકલ્પિક)")}</summary>
       <label className={label}>
         {text("Payment date", "भुगतान तारीख", "ચુકવણી તારીખ")}
         <input name="paymentDate" type="date" defaultValue={todayIso()} className={field} />
@@ -114,13 +116,14 @@ export function MoneyForm({
         <input name="notes" maxLength={1000} className={field} />
       </label>
 
+      </details>
       <SavePayment direction={direction} tone={tone} blocked={remaining !== null && remaining < 0} />
     </CheckForm>
   );
 }
 
 function SavePayment({direction,tone,blocked}: {direction:string; tone:string; blocked:boolean}) {
-  const {pending} = useFormStatus();
+  const pending = useSavePending();
   const text = useLangText();
   return (
     <button

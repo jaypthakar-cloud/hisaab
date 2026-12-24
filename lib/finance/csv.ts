@@ -200,7 +200,11 @@ export async function importContactsCsv(
       const roleText = indexOf("roles") >= 0 ? (cells[indexOf("roles")] ?? "").trim().toLowerCase() : "dealer";
 
       const normalized = phone.replace(/\D/g, "").slice(-10);
-      if (knownPhones.has(normalized)) {
+      if (!name || (phone && normalized.length < 10)) {
+        results.push({ row: i + 1, status: "invalid", name, phone, message: !name ? "Enter a contact name." : "Enter a phone number with at least 10 digits, or leave it blank." });
+        continue;
+      }
+      if (normalized && knownPhones.has(normalized)) {
         results.push({
           row: i + 1,
           status: "duplicate",
@@ -211,7 +215,7 @@ export async function importContactsCsv(
         });
         continue;
       }
-      if (seenPhones.has(normalized)) {
+      if (normalized && seenPhones.has(normalized)) {
         results.push({
           row: i + 1,
           status: "duplicate",
@@ -249,7 +253,7 @@ export async function importContactsCsv(
         continue;
       }
 
-      seenPhones.add(normalized);
+      if (normalized) seenPhones.add(normalized);
       if (dryRun) {
         results.push({ row: i + 1, status: "created", name, phone });
         continue;
@@ -269,7 +273,7 @@ export async function importContactsCsv(
           ],
         );
         const contact = mapContact(inserted.rows[0]) as Contact;
-        knownPhones.set(normalized, contact.id);
+        if (normalized) knownPhones.set(normalized, contact.id);
         results.push({ row: i + 1, status: "created", name, phone, contactId: contact.id });
       } catch (error) {
         results.push({

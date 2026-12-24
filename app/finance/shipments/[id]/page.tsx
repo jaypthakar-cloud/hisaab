@@ -163,6 +163,7 @@ export default async function EditShipmentPage({
       <FlashNotice ok={query?.ok} error={query?.error} />
       <ShipmentForm
         action={updateShipmentAction}
+        canAdd={ctx.canWrite}
         dealers={dealers}
         owners={owners}
         trucks={trucks}

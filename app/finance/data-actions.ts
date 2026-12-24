@@ -46,6 +46,24 @@ async function run(
   redirect(redirectWith(destination, { ok: okKey }));
 }
 
+/** Return a localized error without navigating away from an unsaved form. */
+async function runInteractive(
+  path: string,
+  okKey: string,
+  work: (ctx: AppContext) => Promise<void | string>,
+  formatError?: (error: unknown) => string,
+): Promise<{ error: string } | { href: string }> {
+  const lang = getLanguageFromCookie((await cookies()).get("app_language")?.value);
+  let destination: string;
+  try {
+    destination = (await work(await requireWritable())) || path;
+  } catch (error) {
+    return { error: formatError ? formatError(error) : messageFor(error, lang) };
+  }
+  revalidatePath("/finance", "layout");
+  return { href: destination.includes("?") ? destination + "&ok=" + encodeURIComponent(okKey) : redirectWith(destination, { ok: okKey }) };
+}
+
 /**
  * Rupees typed in a form, returned as whole paise.
  * `emptyIsZero` lets an empty box save as zero: nothing on these forms is
@@ -235,7 +253,7 @@ function shipmentFields(formData: FormData) {
 }
 
 export async function createShipmentAction(formData: FormData) {
-  await run("/finance/shipments/new", "shipment created", async (ctx) => {
+  return runInteractive("/finance/shipments/new", "shipment created", async (ctx) => {
     const fields = shipmentFields(formData);
 
     // A truck belongs to one owner. A shipment cannot carry a truck from another owner.
@@ -254,12 +272,12 @@ export async function updateShipmentAction(formData: FormData) {
   if (!idCheck.success) {
     const cookieStore = await cookies();
     const { t } = createTranslator(getLanguageFromCookie(cookieStore.get("app_language")?.value));
-    redirect(redirectWith("/finance/shipments", { error: t("trip_missing") }));
+    return { error: t("trip_missing") };
   }
   const shipmentId = idCheck.data;
   const path = `/finance/shipments/${shipmentId}`;
 
-  await run(path, "shipment updated", async (ctx) => {
+  return runInteractive(path, "shipment updated", async (ctx) => {
     const fields = shipmentFields(formData);
     const truck = await getTruck(ctx, fields.truckId);
     if (truck.ownerContactId !== fields.truckOwnerContactId) {
@@ -281,7 +299,7 @@ export async function recordPaymentAction(formData: FormData) {
   const lang = getLanguageFromCookie(cookieStore.get("app_language")?.value);
   const { t } = createTranslator(lang);
 
-  await run(
+  return runInteractive(
     "/finance/money",
     "payment recorded",
     async (ctx) => {
@@ -329,6 +347,7 @@ export async function recordPaymentAction(formData: FormData) {
       }
       if (partyId && str(formData, "origin") === "person") return `/finance/people/${partyId}`;
       if (str(formData, "origin") === "home") return "/finance";
+      return direction === "money_out" ? "/finance/money?tab=payables" : "/finance/money";
     },
     (error) => paymentErrorText(error, t, lang),
   );
