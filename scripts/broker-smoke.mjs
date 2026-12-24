@@ -124,8 +124,10 @@ try {
   for (const plate of ["GJ06QA2345", "GJ06QA3456"]) {
     await fill("registrationNumber", plate);
     await page.locator('[name=ownerContactId]').selectOption(selected.truckOwnerContactId);
+    const before = page.url();
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await page.locator("main").getByText(plate, { exact: true }).first().waitFor();
+    await page.waitForURL(url => url.href !== before && url.pathname.endsWith("/trucks") && url.searchParams.has("saved"));
+    await page.locator("main ul").getByText(plate, { exact: true }).first().waitFor();
     await page.locator('[name=registrationNumber]').waitFor({state:"visible"});
     assert.equal(await page.locator('[name=registrationNumber]').inputValue(), "");
   }
